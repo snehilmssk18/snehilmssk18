@@ -233,7 +233,12 @@ the first Escape or fog click lets go of a pin, the next closes. Tap focus
 is ignored (`:focus-visible` only) or it held the phone sheet open. Packet
 beads (usePackets) ride path lookup tables built once; speed is integrated
 and follows the trace through a ref. The inspector card is opaque
-(`--c-frost-card`). Live readouts (dossier/live, `live` on a node in
+(`--c-frost-card`). Hover motion is soft, not snappy (owner's call):
+every trace fade, highlight and card move uses `--d-hover` / `--e-soft`;
+a traced edge cross-fades its own highlight stroke (`.edgeLit`) because
+stroke colour and width changes snapped; leaving a node waits
+`HOVER_RELEASE_MS` so gliding to a neighbour hands the trace over instead
+of flashing the whole diagram back to rest; bead speed eases at 2.4/s. Live readouts (dossier/live, `live` on a node in
 content.ts) are driven by packet ARRIVALS, not clocks: usePackets reports
 each bead reaching the end of its edge, and useLive hands it to the target
 node's widget (which changes the shared toy market: the book applies an

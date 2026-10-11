@@ -108,7 +108,8 @@ export function usePackets(
       lanes.forEach((lane) => {
         const tier = trace.tracing ? (trace.edges[lane.key] ?? 'off') : 'idle';
         const target = RATE[tier] * (lane.feedback ? 0.7 : 1);
-        lane.rate += (target - lane.rate) * (1 - Math.exp(-dt * 5));
+        // Eased, not snapped: beads gather speed over most of a second.
+        lane.rate += (target - lane.rate) * (1 - Math.exp(-dt * 2.4));
         const step = (SPEED * lane.rate * dt) / lane.length;
         lane.beads.forEach((bead) => {
           bead.t += step;

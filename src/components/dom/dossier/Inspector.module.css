@@ -24,7 +24,7 @@
   pointer-events: none;
   opacity: 0;
   transform: translate(var(--x, 0px), calc(var(--y, 0px) + var(--s-1)));
-  transition: opacity var(--d-fast) var(--e-out), transform var(--d-base) var(--e-out);
+  transition: opacity var(--d-base) var(--e-soft), transform var(--d-hover) var(--e-soft);
   will-change: transform, opacity;
 }
 
@@ -64,7 +64,7 @@
   border-radius: var(--r-lg) var(--r-lg) 0 0;
   box-shadow: var(--shadow-soft);
   transform: translateY(100%);
-  transition: transform var(--d-base) var(--e-out);
+  transition: transform var(--d-hover) var(--e-soft);
   will-change: transform;
 }
 

@@ -58,6 +58,11 @@ const REAL_INPUT_MS = 150;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
+/** Leaving a node waits this long before letting go of the trace, so
+    gliding to a neighbour hands the trace over instead of the whole diagram
+    flashing back to rest in the gap between them. */
+const HOVER_RELEASE_MS = 160;
+
 export function Dossier() {
   const openId = useDossier();
 
@@ -248,13 +253,29 @@ export function Dossier() {
   walkingRef.current = walking;
   const handOff = useCallback(() => setWalking(false), []);
 
+  const release = useRef<number | null>(null);
+  useEffect(
+    () => () => {
+      if (release.current !== null) window.clearTimeout(release.current);
+    },
+    [],
+  );
   const onHover = useCallback((f: Focus | null) => {
     if (walkingRef.current) {
       const moved = lastInput.current > walkStart.current;
       if (!f || !moved || performance.now() - lastInput.current > REAL_INPUT_MS) return;
       setWalking(false);
     }
-    setHover(f);
+    if (release.current !== null) {
+      window.clearTimeout(release.current);
+      release.current = null;
+    }
+    if (f) setHover(f);
+    else
+      release.current = window.setTimeout(() => {
+        release.current = null;
+        setHover(null);
+      }, HOVER_RELEASE_MS);
   }, []);
   const onPin = useCallback((f: Focus) => {
     setWalking(false);

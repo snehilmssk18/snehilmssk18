@@ -122,6 +122,10 @@
   --d-glitch: 0.16s; /* one slice cycle of the glitch layers */
   --e-out:    cubic-bezier(0.16, 1, 0.3, 1);
   --e-in-out: cubic-bezier(0.76, 0, 0.24, 1);
+  /* Hover in the architecture view: a gentle start and a long settle, so
+     the diagram eases into focus rather than snapping (owner's call). */
+  --d-hover:  0.72s;
+  --e-soft:   cubic-bezier(0.33, 0, 0.15, 1);
 
   /* --- Layout ------------------------------------------------------- */
   --gutter:    clamp(var(--s-3), 4vw, var(--s-10));

@@ -125,6 +125,7 @@ export const Diagram = forwardRef<SVGSVGElement, Props>(function Diagram(
                 data-feedback={edge.feedback ? "" : undefined}
                 className={styles.edgeBase}
               />
+              <path d={edge.d} className={styles.edgeLit} />
               <path
                 d={edge.d}
                 className={styles.edgeHit}

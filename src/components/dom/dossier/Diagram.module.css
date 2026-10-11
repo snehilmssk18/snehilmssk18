@@ -41,7 +41,7 @@
 
 /* --- Edges --------------------------------------------------------------- */
 
-.edge { transition: opacity var(--d-base) var(--e-out); }
+.edge { transition: opacity var(--d-hover) var(--e-soft); }
 
 .edgeBase {
   fill: none;
@@ -55,6 +55,19 @@
   stroke-dasharray: 5 6;
   opacity: 0.75;
 }
+
+/* The traced highlight: its own stroke over the base, cross-faded in. Changing
+   the base's colour and width directly snapped, since neither transitions. */
+.edgeLit {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 2.25;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--d-hover) var(--e-soft);
+}
+
+.edge[data-feedback] .edgeLit { stroke-dasharray: 5 6; }
 
 /* Wide and invisible: what the pointer actually hits. */
 .edgeHit {
@@ -80,7 +93,7 @@
 
 /* Packet beads (built by usePackets): solid slate, lit from above. */
 .beads { pointer-events: none; }
-.beads :global(.body) { fill: var(--c-ink-3); }
+.beads :global(.body) { fill: var(--c-ink-3); transition: fill var(--d-hover) var(--e-soft); }
 .beads :global(.glint) { fill: var(--c-fog-hi); opacity: 0.9; }
 .edge[data-feedback] .beads :global(.body) { fill: var(--c-accent-3); }
 
@@ -89,14 +102,14 @@
 .node {
   cursor: pointer;
   outline: none;
-  transition: opacity var(--d-base) var(--e-out);
+  transition: opacity var(--d-hover) var(--e-soft);
 }
 
 .nodeBox {
   fill: var(--c-fog-hi);
   stroke: var(--c-line-strong);
   stroke-width: 1;
-  transition: stroke var(--d-fast) var(--e-out), fill var(--d-fast) var(--e-out);
+  transition: stroke var(--d-hover) var(--e-soft), fill var(--d-hover) var(--e-soft);
 }
 
 .nodeLabel {
@@ -122,7 +135,7 @@
   fill: var(--c-accent);
   transform-box: fill-box;
   transform-origin: left center;
-  transition: transform var(--d-base) var(--e-out);
+  transition: transform var(--d-hover) var(--e-soft);
 }
 
 .node[data-kind='source'] .nodeAccent { fill: var(--c-ink-2); }
@@ -159,7 +172,7 @@
   stroke-width: 2;
 }
 
-.lane { transition: opacity var(--d-base) var(--e-out); }
+.lane { transition: opacity var(--d-hover) var(--e-soft); }
 
 /* --- Trace: the hovered node's chain stays, the rest fogs back ------------ */
 
@@ -175,11 +188,7 @@
 [data-tracing] .node[data-trace='near'],
 [data-tracing] .node[data-trace='self'] { opacity: 1; }
 
-[data-tracing] .edge[data-trace='near'] .edgeBase {
-  stroke: var(--c-accent);
-  stroke-width: 2.25;
-  opacity: 1;
-}
+[data-tracing] .edge[data-trace='near'] .edgeLit { opacity: 1; }
 
 [data-tracing] .edge[data-trace='near'] .beads :global(.body) { fill: var(--c-accent); }
 
