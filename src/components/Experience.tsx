@@ -5,7 +5,7 @@ import dynamic from 'next/dynamic';
 import { SmoothScroll } from './dom/SmoothScroll';
 import { Scrim } from './dom/Scrim';
 import { Preloader } from './dom/Preloader';
-import { Dossier } from './dom/Dossier';
+import { DossierHost } from './dom/dossier/DossierHost';
 import { Nav } from './dom/Nav';
 import { ChapterRail } from './dom/ChapterRail';
 import { Hero } from './dom/Hero';
@@ -49,7 +49,7 @@ export function Experience() {
       <Nav />
       <ChapterRail />
       <SystemToggles />
-      <Dossier />
+      <DossierHost />
       <Preloader />
     </SmoothScroll>
   );

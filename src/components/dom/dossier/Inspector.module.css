@@ -1,0 +1,211 @@
+/* ============================================================================
+   INSPECTOR
+
+   Frost glass over the fog, like the project labels: legible first, so the
+   glass is nearly opaque under text. The card is placed by the dossier with
+   a transform (--x, --y), so moving from node to node glides instead of
+   jumping; the leader points back at the node from whichever side faces it.
+   ========================================================================= */
+
+.card {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 18rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-2) var(--s-3) var(--s-3);
+  background: var(--c-frost-card);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-soft);
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(var(--x, 0px), calc(var(--y, 0px) + var(--s-1)));
+  transition: opacity var(--d-fast) var(--e-out), transform var(--d-base) var(--e-out);
+  will-change: transform, opacity;
+}
+
+.card[data-open] {
+  opacity: 1;
+  transform: translate(var(--x, 0px), var(--y, 0px));
+}
+
+/* The leader: a hairline from the card's near edge back to the node. */
+.card::before {
+  content: '';
+  position: absolute;
+  top: var(--leader-y, var(--s-4));
+  width: var(--s-2);
+  height: 1px;
+  background: var(--c-accent);
+}
+
+.card[data-side='right']::before { right: 100%; }
+.card[data-side='left']::before { left: 100%; }
+.card[data-side='above']::before,
+.card[data-side='below']::before { display: none; }
+
+/* Phones: a sheet from the bottom of the room. */
+.sheet {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  padding: var(--s-3) var(--s-2) calc(var(--s-4) + env(safe-area-inset-bottom));
+  background: var(--c-frost-card);
+  border-top: 1px solid var(--c-line-strong);
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  box-shadow: var(--shadow-soft);
+  transform: translateY(100%);
+  transition: transform var(--d-base) var(--e-out);
+  will-change: transform;
+}
+
+.sheet[data-open] { transform: translateY(0); }
+
+.dismiss {
+  position: absolute;
+  top: var(--s-2);
+  right: var(--s-2);
+  width: var(--s-5);
+  height: var(--s-5);
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-full);
+  color: var(--c-text-dim);
+  cursor: pointer;
+}
+
+.dismiss svg {
+  width: var(--s-2);
+  height: var(--s-2);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* --- Content -------------------------------------------------------------- */
+
+.kind {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.swatch {
+  width: 3px;
+  height: var(--s-2);
+  border-radius: 1px;
+  background: var(--c-accent);
+}
+
+.kind[data-kind='source'] .swatch { background: var(--c-ink-2); }
+.kind[data-kind='core'] .swatch { background: var(--c-accent); }
+.kind[data-kind='model'] .swatch { background: var(--c-accent-2); }
+.kind[data-kind='store'] .swatch { background: var(--c-accent-3); }
+.kind[data-kind='sink'] .swatch { background: var(--c-ink); }
+
+.name {
+  font-size: var(--t-lead);
+  font-weight: 600;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-snug);
+  color: var(--c-ink);
+  text-wrap: balance;
+}
+
+.arrow svg {
+  display: inline-block;
+  width: var(--s-2);
+  height: var(--s-1);
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vertical-align: middle;
+}
+
+.sub {
+  color: var(--c-accent-2);
+  text-transform: none;
+  letter-spacing: 0.06em;
+}
+
+.detail {
+  margin-top: var(--s-1);
+  font-size: var(--t-sm);
+  line-height: var(--lh-body);
+  color: var(--c-text-dim);
+  text-wrap: pretty;
+}
+
+.wiring {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s-2);
+  margin-top: var(--s-2);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--c-line);
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-opt);
+}
+
+.linksTitle { color: var(--c-text-faint); }
+
+.linkList {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-opt);
+}
+
+.link {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--t-sm);
+  line-height: var(--lh-snug);
+  color: var(--c-ink-3);
+}
+
+.linkName { font-weight: 500; }
+
+.linkVia {
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  letter-spacing: 0.06em;
+  color: var(--c-text-faint);
+}
+
+.link[data-feedback] .linkName { color: var(--c-accent-2); }
+
+.payload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  margin-top: var(--s-2);
+  padding-top: var(--s-2);
+  border-top: 1px solid var(--c-line);
+}
+
+.code {
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  line-height: var(--lh-body);
+  letter-spacing: 0.02em;
+  color: var(--c-ink-2);
+  overflow-wrap: anywhere;
+}

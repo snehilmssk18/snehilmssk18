@@ -12,6 +12,37 @@
 
 export type NodeKind = 'source' | 'core' | 'model' | 'store' | 'sink';
 
+/** A small simulated readout drawn inside a node (dossier/live). Motion
+    that shows what the part does; never real data or a performance claim. */
+export type LiveKind =
+  | 'ticks'
+  | 'sync'
+  | 'bytes'
+  | 'ladder'
+  | 'spark'
+  | 'band'
+  | 'gauge'
+  | 'quote'
+  | 'acks'
+  | 'counter'
+  | 'prompt'
+  | 'dial'
+  | 'route'
+  | 'context'
+  | 'tokens'
+  | 'registry'
+  | 'bars'
+  | 'prices'
+  | 'beta'
+  | 'curve'
+  | 'stroke'
+  | 'echo'
+  | 'seats'
+  | 'roster'
+  | 'log'
+  | 'metronome'
+  | 'fan';
+
 export type ArchNode = {
   id: string;
   label: string;
@@ -19,6 +50,10 @@ export type ArchNode = {
   kind: NodeKind;
   col: number;
   row: number;
+  /** What this part does, shown in the dossier's inspector. Drafted only
+      from what the project already says; no new numbers or results. */
+  detail?: string;
+  live?: LiveKind;
 };
 
 export type ArchEdge = {
@@ -27,6 +62,19 @@ export type ArchEdge = {
   label?: string;
   /** Feedback / async paths render dashed and flow in reverse. */
   feedback?: boolean;
+  /** An illustrative message on this edge, shown on hover as a sample. */
+  payload?: string;
+};
+
+/** One stop of the dossier's walkthrough: the view frames `focus`, a
+    tagged bead travels each `flow` edge, and the caption explains it.
+    Captions are drafted only from what the project already says. */
+export type WalkStep = {
+  focus: string[];
+  flow?: [string, string][];
+  caption: string;
+  /** What the tagged bead is carrying (illustrative). */
+  payload?: string;
 };
 
 export type Architecture = {
@@ -34,6 +82,7 @@ export type Architecture = {
   nodes: ArchNode[];
   edges: ArchEdge[];
   notes: string[];
+  walkthrough?: WalkStep[];
 };
 
 /* The artefact suspended inside a project's crystal.
@@ -278,33 +327,86 @@ export const projects: Project[] = [
     architecture: {
       lanes: ['INGEST', 'BOOK', 'STRATEGY', 'EXECUTION'],
       nodes: [
-        { id: 'ws', label: 'Venue Feed', sub: 'streaming L2', kind: 'source', col: 0, row: 0 },
-        { id: 'snap', label: 'REST Snapshot', sub: 'resync on gap', kind: 'source', col: 0, row: 2 },
-        { id: 'handler', label: 'Feed Handler', sub: 'zero-copy parse', kind: 'core', col: 1, row: 0 },
-        { id: 'book', label: 'L2 Order Book', sub: 'lock-free', kind: 'store', col: 1, row: 2 },
-        { id: 'signal', label: 'Signal Engine', sub: 'microprice · imbalance', kind: 'core', col: 2, row: 0 },
-        { id: 'spread', label: 'Spread Model', sub: 'dynamic adjustment', kind: 'model', col: 2, row: 1 },
-        { id: 'inv', label: 'Inventory Risk', sub: 'skew + hard limits', kind: 'model', col: 2, row: 2 },
-        { id: 'quote', label: 'Quote Engine', sub: 'two-sided', kind: 'core', col: 3, row: 0 },
-        { id: 'gw', label: 'Order Gateway', sub: 'ack + reconcile', kind: 'sink', col: 3, row: 1 },
-        { id: 'pos', label: 'Position Store', sub: 'fills · exposure', kind: 'store', col: 3, row: 2 },
+        { id: 'ws', label: 'Venue Feed', sub: 'streaming L2', kind: 'source', col: 0, row: 0, detail: 'Streams level-2 depth from the venue over WebSocket.', live: 'ticks' },
+        { id: 'snap', label: 'REST Snapshot', sub: 'resync on gap', kind: 'source', col: 0, row: 2, detail: 'Fetched when the feed reports a gap, so the book can be rebuilt from a known state.', live: 'sync' },
+        { id: 'handler', label: 'Feed Handler', sub: 'zero-copy parse', kind: 'core', col: 1, row: 0, detail: 'Parses each update without copying it and applies it to the book.', live: 'bytes' },
+        { id: 'book', label: 'L2 Order Book', sub: 'lock-free', kind: 'store', col: 1, row: 2, detail: 'Updates are applied in place, and strategy reads a consistent snapshot without locking the writer.', live: 'ladder' },
+        { id: 'signal', label: 'Signal Engine', sub: 'microprice · imbalance', kind: 'core', col: 2, row: 0, detail: 'Reads the book for its signals: microprice and order-book imbalance.', live: 'spark' },
+        { id: 'spread', label: 'Spread Model', sub: 'dynamic adjustment', kind: 'model', col: 2, row: 1, detail: 'Adjusts the quoted spread dynamically from the state of the book.', live: 'band' },
+        { id: 'inv', label: 'Inventory Risk', sub: 'skew + hard limits', kind: 'model', col: 2, row: 2, detail: 'Skews quotes against the current position and holds hard limits.', live: 'gauge' },
+        { id: 'quote', label: 'Quote Engine', sub: 'two-sided', kind: 'core', col: 3, row: 0, detail: 'Combines signal, spread and inventory skew into a two-sided quote. The quote loop never allocates.', live: 'quote' },
+        { id: 'gw', label: 'Order Gateway', sub: 'ack + reconcile', kind: 'sink', col: 3, row: 1, detail: 'Places and cancels orders, and reconciles them against the venue\'s acks.', live: 'acks' },
+        { id: 'pos', label: 'Position Store', sub: 'fills · exposure', kind: 'store', col: 3, row: 2, detail: 'Records fills and the exposure they leave, and feeds that exposure back to inventory risk.', live: 'counter' },
       ],
       edges: [
-        { from: 'ws', to: 'handler' },
-        { from: 'snap', to: 'handler' },
-        { from: 'handler', to: 'book', label: 'apply' },
-        { from: 'book', to: 'signal' },
-        { from: 'book', to: 'spread' },
-        { from: 'signal', to: 'quote' },
-        { from: 'spread', to: 'quote' },
-        { from: 'inv', to: 'quote', label: 'skew' },
-        { from: 'quote', to: 'gw', label: 'place / cancel' },
-        { from: 'gw', to: 'pos', label: 'fills' },
-        { from: 'pos', to: 'inv', feedback: true, label: 'exposure' },
+        { from: 'ws', to: 'handler', payload: '{ seq: 48213, bid: [101.24, 3], ask: [101.26, 5] }' },
+        { from: 'snap', to: 'handler', payload: '{ snapshot, seq: 48190 }' },
+        { from: 'handler', to: 'book', label: 'apply', payload: 'bid 101.24 → 3' },
+        { from: 'book', to: 'signal', payload: 'snapshot @ seq 48213' },
+        { from: 'book', to: 'spread', payload: 'snapshot @ seq 48213' },
+        { from: 'signal', to: 'quote', payload: '{ microprice: 101.251, imbalance: +0.18 }' },
+        { from: 'spread', to: 'quote', payload: '{ half_spread: 0.02 }' },
+        { from: 'inv', to: 'quote', label: 'skew', payload: '{ position: +12, skew: −0.01 }' },
+        { from: 'quote', to: 'gw', label: 'place / cancel', payload: 'place bid 101.23 × 2 · ask 101.27 × 2' },
+        { from: 'gw', to: 'pos', label: 'fills', payload: 'fill bid 101.23 × 2' },
+        { from: 'pos', to: 'inv', feedback: true, label: 'exposure', payload: '{ position: +14 }' },
       ],
       notes: [
         'The quote loop never allocates. Book updates are applied in place and strategy reads a consistent snapshot without locking the writer.',
         'Inventory feeds back into quoting as a skew term, so the engine leans against its own position instead of accumulating it.',
+      ],
+      walkthrough: [
+        {
+          focus: ['ws', 'handler'],
+          flow: [['ws', 'handler']],
+          caption: 'A level-2 update arrives on the venue’s WebSocket stream.',
+          payload: '{ seq: 48213, bid: [101.24, 3] }',
+        },
+        {
+          focus: ['handler', 'book', 'snap'],
+          flow: [['handler', 'book']],
+          caption:
+            'The feed handler parses it without copying and applies it to the book in place. If the feed ever skips a sequence number, a REST snapshot resyncs the book.',
+          payload: 'bid 101.24 → 3',
+        },
+        {
+          focus: ['book', 'signal', 'spread'],
+          flow: [
+            ['book', 'signal'],
+            ['book', 'spread'],
+          ],
+          caption:
+            'Strategy reads a consistent snapshot of the book without locking the writer. The signal engine takes microprice and imbalance from it; the spread model sets the width.',
+        },
+        {
+          focus: ['signal', 'spread', 'inv', 'quote'],
+          flow: [
+            ['signal', 'quote'],
+            ['spread', 'quote'],
+            ['inv', 'quote'],
+          ],
+          caption:
+            'The quote engine combines them with the inventory skew into a two-sided quote. The quote loop never allocates.',
+        },
+        {
+          focus: ['quote', 'gw'],
+          flow: [['quote', 'gw']],
+          caption: 'The order gateway places and cancels orders, and reconciles them against the venue’s acks.',
+          payload: 'place bid 101.23 × 2 · ask 101.27 × 2',
+        },
+        {
+          focus: ['gw', 'pos'],
+          flow: [['gw', 'pos']],
+          caption: 'Fills land in the position store.',
+          payload: 'fill bid 101.23 × 2',
+        },
+        {
+          focus: ['pos', 'inv', 'quote'],
+          flow: [['pos', 'inv']],
+          caption:
+            'Exposure feeds back into quoting as a skew term, so the engine leans against its own position instead of accumulating it.',
+          payload: '{ position: +14 }',
+        },
       ],
     },
     href: '#',
@@ -330,33 +432,81 @@ export const projects: Project[] = [
     architecture: {
       lanes: ['INTERFACE', 'ORCHESTRATION', 'REASONING', 'QUANT'],
       nodes: [
-        { id: 'ui', label: 'Streamlit UI', sub: 'chat + charts', kind: 'source', col: 0, row: 0 },
-        { id: 'profile', label: 'Risk Profiler', sub: 'appetite · horizon', kind: 'core', col: 0, row: 2 },
-        { id: 'agent', label: 'LangChain Agent', sub: 'tool routing', kind: 'core', col: 1, row: 0 },
-        { id: 'mem', label: 'Session Memory', sub: 'context window', kind: 'store', col: 1, row: 2 },
-        { id: 'llm', label: 'GPT-3.5', sub: 'reasoning + narrative', kind: 'model', col: 2, row: 0 },
-        { id: 'tools', label: 'Tool Registry', sub: 'typed signatures', kind: 'core', col: 2, row: 1 },
-        { id: 'report', label: 'Allocation Report', sub: 'weights + rationale', kind: 'sink', col: 2, row: 2 },
-        { id: 'md', label: 'Market Data', sub: 'prices · returns', kind: 'store', col: 3, row: 0 },
-        { id: 'capm', label: 'CAPM Allocator', sub: 'beta · expected return', kind: 'model', col: 3, row: 1 },
-        { id: 'ef', label: 'Efficient Frontier', sub: 'mean-variance', kind: 'model', col: 3, row: 2 },
+        { id: 'ui', label: 'Streamlit UI', sub: 'chat + charts', kind: 'source', col: 0, row: 0, detail: 'Where the user talks to the assistant and reads the charts.', live: 'prompt' },
+        { id: 'profile', label: 'Risk Profiler', sub: 'appetite · horizon', kind: 'core', col: 0, row: 2, detail: 'Captures risk appetite and horizon. They reach the optimiser as hard constraints, not prompt suggestions.', live: 'dial' },
+        { id: 'agent', label: 'LangChain Agent', sub: 'tool routing', kind: 'core', col: 1, row: 0, detail: 'Routes each request to the model or to a quant tool.', live: 'route' },
+        { id: 'mem', label: 'Session Memory', sub: 'context window', kind: 'store', col: 1, row: 2, detail: 'Keeps the conversation\'s context and hands it back to the agent.', live: 'context' },
+        { id: 'llm', label: 'GPT-3.5', sub: 'reasoning + narrative', kind: 'model', col: 2, row: 0, detail: 'Interprets requests and writes the explanation. It never invents a number.', live: 'tokens' },
+        { id: 'tools', label: 'Tool Registry', sub: 'typed signatures', kind: 'core', col: 2, row: 1, detail: 'Exposes the quant tools to the agent through typed signatures.', live: 'registry' },
+        { id: 'report', label: 'Allocation Report', sub: 'weights + rationale', kind: 'sink', col: 2, row: 2, detail: 'Every weight comes from the quant tools; the model\'s rationale sits beside them.', live: 'bars' },
+        { id: 'md', label: 'Market Data', sub: 'prices · returns', kind: 'store', col: 3, row: 0, detail: 'The prices and returns the quant models run on.', live: 'prices' },
+        { id: 'capm', label: 'CAPM Allocator', sub: 'beta · expected return', kind: 'model', col: 3, row: 1, detail: 'Estimates each asset\'s beta and expected return.', live: 'beta' },
+        { id: 'ef', label: 'Efficient Frontier', sub: 'mean-variance', kind: 'model', col: 3, row: 2, detail: 'Mean-variance optimisation of the allocation.', live: 'curve' },
       ],
       edges: [
-        { from: 'ui', to: 'agent' },
-        { from: 'profile', to: 'agent', label: 'constraints' },
-        { from: 'agent', to: 'llm' },
-        { from: 'agent', to: 'tools' },
-        { from: 'tools', to: 'md' },
-        { from: 'tools', to: 'capm' },
-        { from: 'tools', to: 'ef' },
-        { from: 'capm', to: 'report' },
-        { from: 'ef', to: 'report' },
-        { from: 'llm', to: 'report', label: 'rationale' },
-        { from: 'mem', to: 'agent', feedback: true },
+        { from: 'ui', to: 'agent', payload: '“Rebalance for five years”' },
+        { from: 'profile', to: 'agent', label: 'constraints', payload: '{ risk: 3, horizon: \'5y\' }' },
+        { from: 'agent', to: 'llm', payload: 'interpret the request in context' },
+        { from: 'agent', to: 'tools', payload: 'call: CAPM Allocator, Efficient Frontier' },
+        { from: 'tools', to: 'md', payload: 'prices + returns, five assets' },
+        { from: 'tools', to: 'capm', payload: '{ assets: 5, horizon: \'5y\' }' },
+        { from: 'tools', to: 'ef', payload: '{ assets: 5, risk: 3 }' },
+        { from: 'capm', to: 'report', payload: '{ expected_return, beta } per asset' },
+        { from: 'ef', to: 'report', payload: 'weights on the frontier' },
+        { from: 'llm', to: 'report', label: 'rationale', payload: 'the explanation, without numbers of its own' },
+        { from: 'mem', to: 'agent', feedback: true, payload: 'the session so far' },
       ],
       notes: [
         'The model never invents a number. Every weight in the report comes from the quant tools; the LLM is restricted to routing, interpretation and explanation.',
         'Risk profile enters as a hard constraint on the optimiser, not as a prompt suggestion.',
+      ],
+      walkthrough: [
+        {
+          focus: ['ui', 'profile', 'agent'],
+          flow: [
+            ['ui', 'agent'],
+            ['profile', 'agent'],
+          ],
+          caption: 'A request comes in from the Streamlit chat. The risk profile travels with it as constraints.',
+          payload: '“Rebalance for five years”',
+        },
+        {
+          focus: ['agent', 'mem'],
+          flow: [['mem', 'agent']],
+          caption: 'The LangChain agent picks up the session’s context from memory.',
+        },
+        {
+          focus: ['agent', 'llm', 'tools'],
+          flow: [
+            ['agent', 'llm'],
+            ['agent', 'tools'],
+          ],
+          caption: 'It routes the work: interpretation to GPT-3.5, numbers to the quant tools through typed signatures.',
+        },
+        {
+          focus: ['tools', 'md', 'capm', 'ef'],
+          flow: [
+            ['tools', 'md'],
+            ['tools', 'capm'],
+            ['tools', 'ef'],
+          ],
+          caption:
+            'The tools read prices and returns and run the CAPM and mean-variance models. Risk enters the optimiser as a hard constraint, not a prompt suggestion.',
+        },
+        {
+          focus: ['capm', 'ef', 'report'],
+          flow: [
+            ['capm', 'report'],
+            ['ef', 'report'],
+          ],
+          caption: 'Every weight in the report comes from the quant tools.',
+        },
+        {
+          focus: ['llm', 'report'],
+          flow: [['llm', 'report']],
+          caption:
+            'The model adds the rationale. It never invents a number: it is restricted to routing, interpretation and explanation.',
+        },
       ],
     },
     href: '#',
@@ -382,30 +532,76 @@ export const projects: Project[] = [
     architecture: {
       lanes: ['CLIENT', 'GATEWAY', 'ROOM', 'TRANSPORT'],
       nodes: [
-        { id: 'canvas', label: 'React Canvas', sub: 'pointer capture', kind: 'source', col: 0, row: 0 },
-        { id: 'echo', label: 'Local Echo', sub: 'draw before ack', kind: 'core', col: 0, row: 2 },
-        { id: 'ws', label: 'WS Gateway', sub: 'Express + ws', kind: 'core', col: 1, row: 0 },
-        { id: 'join', label: 'Room Join', sub: 'handshake', kind: 'core', col: 1, row: 2 },
-        { id: 'room', label: 'Room Manager', sub: 'host authority', kind: 'core', col: 2, row: 0 },
-        { id: 'state', label: 'Stroke State', sub: 'append-only', kind: 'store', col: 2, row: 2 },
-        { id: 'tick', label: 'Tick Scheduler', sub: 'fixed-rate flush', kind: 'core', col: 3, row: 0 },
-        { id: 'ser', label: 'Delta Serializer', sub: 'binary batching', kind: 'core', col: 3, row: 1 },
-        { id: 'fan', label: 'Broadcast Fanout', sub: 'per-room', kind: 'sink', col: 3, row: 2 },
+        { id: 'canvas', label: 'React Canvas', sub: 'pointer capture', kind: 'source', col: 0, row: 0, detail: 'Captures the host\'s strokes from the pointer.', live: 'stroke' },
+        { id: 'echo', label: 'Local Echo', sub: 'draw before ack', kind: 'core', col: 0, row: 2, detail: 'Draws each stroke the moment it is made, then reconciles on the next tick.', live: 'echo' },
+        { id: 'ws', label: 'WS Gateway', sub: 'Express + ws', kind: 'core', col: 1, row: 0, detail: 'The WebSocket server every player in the room connects through.', live: 'acks' },
+        { id: 'join', label: 'Room Join', sub: 'handshake', kind: 'core', col: 1, row: 2, detail: 'The handshake that brings a player into a room.', live: 'seats' },
+        { id: 'room', label: 'Room Manager', sub: 'host authority', kind: 'core', col: 2, row: 0, detail: 'Keeps the host authoritative over the room\'s drawing.', live: 'roster' },
+        { id: 'state', label: 'Stroke State', sub: 'append-only', kind: 'store', col: 2, row: 2, detail: 'An append-only record of the room\'s strokes.', live: 'log' },
+        { id: 'tick', label: 'Tick Scheduler', sub: 'fixed-rate flush', kind: 'core', col: 3, row: 0, detail: 'Flushes at a fixed rate. Batching is bounded by the tick, not by buffer size.', live: 'metronome' },
+        { id: 'ser', label: 'Delta Serializer', sub: 'binary batching', kind: 'core', col: 3, row: 1, detail: 'Packs the strokes since the last tick into one binary batch.', live: 'bytes' },
+        { id: 'fan', label: 'Broadcast Fanout', sub: 'per-room', kind: 'sink', col: 3, row: 2, detail: 'Sends each batch to every player in the room.', live: 'fan' },
       ],
       edges: [
-        { from: 'canvas', to: 'echo', label: 'optimistic' },
-        { from: 'canvas', to: 'ws', label: 'strokes' },
-        { from: 'join', to: 'ws' },
-        { from: 'ws', to: 'room' },
-        { from: 'room', to: 'state' },
-        { from: 'state', to: 'tick' },
-        { from: 'tick', to: 'ser' },
-        { from: 'ser', to: 'fan' },
-        { from: 'fan', to: 'canvas', feedback: true, label: 'replicate' },
+        { from: 'canvas', to: 'echo', label: 'optimistic', payload: 'draw it now' },
+        { from: 'canvas', to: 'ws', label: 'strokes', payload: '{ x: 412, y: 188, t: 16 }' },
+        { from: 'join', to: 'ws', payload: '{ room: \'k7f2\', player: \'p4\' }' },
+        { from: 'ws', to: 'room', payload: 'stroke from the host' },
+        { from: 'room', to: 'state', payload: 'append stroke #312' },
+        { from: 'state', to: 'tick', payload: 'strokes since the last tick' },
+        { from: 'tick', to: 'ser', payload: 'flush' },
+        { from: 'ser', to: 'fan', payload: 'one binary batch of deltas' },
+        { from: 'fan', to: 'canvas', feedback: true, label: 'replicate', payload: 'the batch, to every player' },
       ],
       notes: [
         'Strokes render locally the moment they are drawn and reconcile on the next tick, so the host never waits on the network to see their own line.',
         'Batching is bounded by the tick, not by buffer size — bandwidth drops without letting any single frame arrive late.',
+      ],
+      walkthrough: [
+        {
+          focus: ['canvas', 'echo'],
+          flow: [['canvas', 'echo']],
+          caption:
+            'The host draws. The stroke renders locally the moment it is drawn, so the host never waits on the network to see their own line.',
+        },
+        {
+          focus: ['canvas', 'ws'],
+          flow: [['canvas', 'ws']],
+          caption: 'The stroke goes up to the WebSocket gateway.',
+          payload: '{ x: 412, y: 188, t: 16 }',
+        },
+        {
+          focus: ['join', 'ws', 'room'],
+          flow: [
+            ['join', 'ws'],
+            ['ws', 'room'],
+          ],
+          caption: 'Players come in through a room handshake. The room manager keeps the host authoritative.',
+        },
+        {
+          focus: ['room', 'state'],
+          flow: [['room', 'state']],
+          caption: 'Each stroke is appended to the room’s stroke state.',
+          payload: 'append stroke #312',
+        },
+        {
+          focus: ['state', 'tick', 'ser'],
+          flow: [
+            ['state', 'tick'],
+            ['tick', 'ser'],
+          ],
+          caption:
+            'A tick scheduler flushes at a fixed rate, and everything since the last tick is packed into one binary batch. Batching is bounded by the tick, not by buffer size.',
+        },
+        {
+          focus: ['ser', 'fan', 'canvas'],
+          flow: [
+            ['ser', 'fan'],
+            ['fan', 'canvas'],
+          ],
+          caption:
+            'The batch fans out to every player in the room and replicates on their canvas. The host’s local line reconciles on the next tick.',
+        },
       ],
     },
     href: '#',

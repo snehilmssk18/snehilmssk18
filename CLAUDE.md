@@ -196,6 +196,54 @@ frameloop to `never`, watched from GSAP's ticker (R3F's own loop is off then).
 Rendering both full-screen canvases dropped frames there, which is what made the
 cursor lag. The stage canvas is capped at 1.5× DPR for the same reason. Don't add more canvases
 without the same justification.
+An open dossier covers it too: once its fog has settled (`SETTLE_MS`) it sets
+`archiveState.covered` and `PauseWhenCovered` stops the loop until close
+starts, so the crystal still glides home during the exit.
+
+**The dossier is a room, not a card** (owner's call, Oct 2026). A project's
+architecture opens over the whole page (`components/dom/dossier/`): a heavy
+blur veil cleared towards the centre where the crystal glows through, with
+header, diagram and reading band standing in the fog; no panel. It is
+lazy-loaded (`DossierHost`; Archive's slots start the import on hover or
+focus) and stays mounted once opened so it can play its own exit. It locks
+Lenis (`setScrollLocked`), not just `overflow`. `layout.ts` turns the
+lane/row grid into geometry two ways: across (desktop, scaled to fit) and
+down (phones: one column, edges as nested arcs in the gutters with spread
+ports). Hover (pointer or keyboard focus) traces a node's chain
+(graph.ts: forward edges only, two tiers; walking through a feedback edge
+lit the whole loop) and fogs the rest; tracing dims an INNER group, because
+GSAP leaves inline opacity on the animated one. Click, tap or Enter pins;
+the first Escape or fog click lets go of a pin, the next closes. Tap focus
+is ignored (`:focus-visible` only) or it held the phone sheet open. Packet
+beads (usePackets) ride path lookup tables built once; speed is integrated
+and follows the trace through a ref. The inspector card is opaque
+(`--c-frost-card`). Live readouts (dossier/live, `live` on a node in
+content.ts) are driven by packet ARRIVALS, not clocks: usePackets reports
+each bead reaching the end of its edge, and useLive hands it to the target
+node's widget (which changes the shared toy market: the book applies an
+update, the quote re-prices, a fill moves the position) and to the
+source's. So a number only moves when something visibly reached it. A
+project with any readout gets taller boxes throughout (layout.ts `live`
+spec); the band says the readouts are simulated. Node flashes on arrival
+are faint and short (arrivals are frequent; a long flash outlined every
+box). The walkthrough (walkthrough.ts, `walkthrough` in content.ts) is one
+GSAP timeline: camera = a transform on the diagram's `[data-camera]` group
+(phones scroll the room instead; reduced motion cuts through a fade),
+tagged beads tween along each flow edge, and the step index is DERIVED from
+the playhead so scrubbing back lands on the right caption. It autoplays on
+the first open of each project per visit (owner's call) and hands over to
+explore on Escape, a click, Skip, the end, or a hover, but only a hover
+after REAL pointer movement since it started: Chrome fires synthetic
+enters when the zoom slides a node under a resting cursor, and the diagram
+appears under the cursor that clicked the crystal. The room, not Close,
+takes focus on open, so Space pauses instead of closing. The caption holds
+five lines of height for every step, or the band resized the diagram each
+step. Dossier mounts already open (lazy host), so its prev-open state
+starts at null or the first open never registers (no entrance, no
+autoplay). Layout: an edge to a lane on the left leaves from the source's
+left side; a same-lane edge with a node between brackets out to the right.
+The plan for the live system and walkthrough is
+`docs/plans/architecture-dossier.md`.
 
 **Stage scroll triggers anchor to the pin, not to elements below it.** Anything
 after the pinned stage is measured from `walk.scrollTrigger.end`; a trigger on the
