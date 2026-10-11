@@ -234,6 +234,39 @@ export function scrollTo(target: string | number) {
   window.scrollTo({ top: y, behavior: 'smooth' });
 }
 
+/** Whether Lenis is driving the scroll (full motion) right now. */
+export function smoothScrollActive() {
+  return lenisInstance !== null;
+}
+
+/* Settle the scroll on `y`, a snap. Through Lenis when it runs: a snap
+   tweened on the window underneath it was overridden by Lenis still easing
+   to its own target, so snapping forward never landed. */
+/* Until when a settle is running. A time, not a flag cleared on complete:
+   a reader scrolling mid-settle cancels it without onComplete firing, and
+   a stuck flag would block every later settle. */
+let settleUntil = 0;
+
+export function settleTo(y: number, duration: number) {
+  if (lenisInstance) {
+    settleUntil = performance.now() + duration * 1000 + 80;
+    lenisInstance.scrollTo(y, { duration, easing: easeInOutCubic });
+    return;
+  }
+  window.scrollTo({ top: y, behavior: 'smooth' });
+}
+
+/** Whether a settle is under way, and where Lenis is coasting to: a snap
+    can be decided from where the scroll will end, before it gets there. */
+export function smoothScrollState() {
+  return {
+    settling: performance.now() < settleUntil,
+    target: lenisInstance ? lenisInstance.targetScroll : window.scrollY,
+  };
+}
+
+const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
+
 /* Matches --e-in-out closely enough that DOM and scroll motion read as one. */
 const easeInOutExpo = (t: number) =>
   t === 0 ? 0 : t === 1 ? 1 : t < 0.5 ? Math.pow(2, 20 * t - 10) / 2 : (2 - Math.pow(2, -20 * t + 10)) / 2;

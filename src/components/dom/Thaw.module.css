@@ -8,7 +8,7 @@
    chapter entrance.
 
    The hold (data-layout="pinned", set by Thaw on every wide screen):
-   the section runs four screens tall and its shell sticks to the viewport.
+   the section runs five screens tall and its shell sticks to the viewport.
    The stations share one slot in the reading column and take turns in it;
    the timeline sits under them; the sculptures fill the right of the frame
    from the canvas, with their labels pinned on by `.marks`.
@@ -178,7 +178,10 @@
 /* --- The hold -------------------------------------------------------------- */
 
 .chapter[data-layout='pinned'] {
-  min-height: 420svh;
+  /* About 1.25 screens of scroll between stations (was ~0.95): with the
+     nearest-station snap, leaving one takes a deliberate scroll past the
+     halfway point (owner: 2024-26 ran over to 2026- too fast). */
+  min-height: 520svh;
   justify-content: flex-start;
   padding-block: 0;
 }
@@ -222,8 +225,11 @@
 
 .chapter[data-layout='pinned'] .icon { display: none; }
 
-/* --- Timeline: a rail with the three stations on it, filled in step with
-   the stream, and one bead travelling along it. --------------------------- */
+/* --- Timeline: an energised filament with the three stations on it. ------
+   The base strand is the track itself; the lit part is an SVG (glow, stroke,
+   core) revealed by two opposing translates; a pulse of light rides the
+   scrubbed position and leaves the strand lit behind it. Nothing here
+   animates a blur or a shadow: the glow is drawn once and only moved. */
 
 .chapter[data-layout='pinned'] .timeline {
   display: block;
@@ -233,36 +239,143 @@
   will-change: opacity;
 }
 
+/* The dim strand ahead of the pulse. */
 .track {
   position: relative;
   height: 1px;
-  background: var(--c-line-strong);
+  background: var(--c-filament-base);
 }
 
-.trackFill {
+/* The lit strand: a window sliding right (this) over a strip sliding back
+   (.litStrip), tall enough to hold the glow without clipping it. */
+.lit {
   position: absolute;
-  inset: 0;
-  background: linear-gradient(90deg, var(--c-accent-3), var(--c-accent));
-  transform-origin: left center;
+  left: 0;
+  right: 0;
+  top: calc(var(--s-2) * -1);
+  height: var(--s-4);
+  overflow: hidden;
+  pointer-events: none;
   will-change: transform;
 }
 
-.bead {
+.litStrip {
+  display: block;
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.filament {
+  display: block;
+  overflow: visible;
+}
+
+.filamentGlow {
+  stroke: var(--c-filament-glow);
+  stroke-width: 4;
+  stroke-linecap: round;
+}
+
+.filamentLit {
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+.filamentCore {
+  stroke: var(--c-filament-core);
+  stroke-width: 0.5;
+  stroke-linecap: round;
+  opacity: 0.85;
+}
+
+/* --- The pulse ----------------------------------------------------------- */
+
+.pulse {
   position: absolute;
-  top: calc(var(--s-opt) * -1);
-  left: calc(var(--s-opt) * -1);
-  width: var(--s-1);
-  height: var(--s-1);
+  top: 0;
+  left: 0;
+  z-index: 2;
+  width: 0;
+  height: 1px;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.pulse > * {
+  position: absolute;
+  top: 50%;
+  left: 0;
   border-radius: var(--r-full);
-  background: var(--c-ink);
+}
+
+/* The light it leaves on the strand just behind it: brightest at the pulse,
+   gone a short way back. Shortened at the start (scaleX from Thaw). */
+.trail {
+  left: auto;
+  right: 0;
+  width: 140px;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: var(--r-full);
+  background: linear-gradient(90deg, transparent, var(--c-filament-glow) 70%, var(--c-filament-core));
+  transform-origin: right center;
   will-change: transform;
 }
+
+/* Soft outer glow: gathers as the pulse nears a milestone (Thaw sets its
+   opacity and scale). Radial gradients, never a blur filter. */
+.aura {
+  width: var(--s-5);
+  height: var(--s-5);
+  margin: calc(var(--s-5) / -2) 0 0 calc(var(--s-5) / -2);
+  background: radial-gradient(closest-side, var(--c-filament-haze), transparent);
+  opacity: 0.45;
+  will-change: transform, opacity;
+}
+
+/* The vivid halo, breathing a little. */
+.halo {
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  background: radial-gradient(closest-side, var(--c-filament-glow), transparent);
+  animation: filament-breathe 2.8s var(--e-in-out) infinite alternate;
+  will-change: transform, opacity;
+}
+
+/* The bright white-blue point itself: crisp, edged in the filament's blue so
+   it holds against the pale ground. */
+.core {
+  width: 5px;
+  height: 5px;
+  margin: -2.5px 0 0 -2.5px;
+  background: var(--c-filament-core);
+  box-shadow: 0 0 0 1px var(--c-filament), 0 0 4px 1px var(--c-filament-glow);
+}
+
+@keyframes filament-breathe {
+  from { opacity: 0.7; transform: scale(0.9); }
+  to   { opacity: 1;   transform: scale(1.12); }
+}
+
+/* Ambient, not travel: under reduced motion the breath runs at half speed
+   rather than stopping (the owner's Mac has reduce on). The pulse itself is
+   scroll-driven, so it moves either way. */
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .halo { animation-duration: 5.6s; }
+}
+:global(:root[data-motion='reduced']) .halo { animation-duration: 5.6s; }
+
+/* --- Milestones ------------------------------------------------------------ */
 
 .node {
   position: absolute;
   top: 0;
   left: calc(var(--at) * 100%);
-  transform: translate(-50%, calc(var(--s-2) * -1));
+  z-index: 1;
+  /* The dot's centre on the strand: half a dot plus the top padding up. */
+  transform: translate(-50%, calc(var(--s-1) * -1.5));
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -273,16 +386,32 @@
   border-radius: var(--r-sm);
   color: var(--c-text-faint);
   cursor: pointer;
-  transition: color var(--d-fast) var(--e-out);
+  transition: color var(--d-base) var(--e-out);
 }
 
 .nodeDot {
+  position: relative;
   width: var(--s-1);
   height: var(--s-1);
   border-radius: var(--r-full);
-  border: 1px solid var(--c-line-strong);
+  border: 1px solid var(--c-filament-base);
   background: var(--c-ground);
-  transition: border-color var(--d-fast) var(--e-out), background var(--d-fast) var(--e-out);
+  transition: border-color var(--d-base) var(--e-out), background-color var(--d-base) var(--e-out);
+}
+
+/* The active milestone's illuminated ring: faded and scaled in, never a
+   shadow transition. */
+.nodeDot::after {
+  content: '';
+  position: absolute;
+  inset: -6px;
+  border-radius: var(--r-full);
+  border: 1px solid var(--c-filament);
+  background: radial-gradient(closest-side, transparent 55%, var(--c-filament-haze));
+  opacity: 0;
+  transform: scale(0.5);
+  transition: opacity var(--d-slow) var(--e-out), transform var(--d-slow) var(--e-out);
+  will-change: transform, opacity;
 }
 
 .nodeYears {
@@ -293,13 +422,27 @@
   white-space: nowrap;
 }
 
+/* Passed: a quiet filled mark in the filament's dim blue. */
+.node[data-done] .nodeDot {
+  border-color: var(--c-filament-dim);
+  background: var(--c-filament-dim);
+}
+
 .node:hover,
 .node[aria-current] { color: var(--c-ink); }
 
-.node:hover .nodeDot,
+.node:hover .nodeDot { border-color: var(--c-filament); }
+
+/* A ring, not a second light: a white centre here read as another pulse
+   beside the real one. The pulse stays the only bright point. */
 .node[aria-current] .nodeDot {
-  border-color: var(--c-accent);
-  background: var(--c-accent-4);
+  border-color: var(--c-filament);
+  background: var(--c-filament-dim);
+}
+
+.node[aria-current] .nodeDot::after {
+  opacity: 1;
+  transform: scale(1);
 }
 
 /* --- Labels pinned to the sculptures (positions from ParticleField). ----- */

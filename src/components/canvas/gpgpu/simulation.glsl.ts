@@ -51,6 +51,7 @@ uniform float uTake;       // 1 leaving Projects: the sink is let go bead by bea
 uniform float uBook;       // the order book's clock (integrated: it quickens)
 
 uniform float uStiffness;
+uniform float uQuick;      // 0..1, how much a career glyph is on: beads move as one, fast
 uniform float uDamping;
 uniform float uTurbulence;
 uniform float uNoiseScale;
@@ -113,14 +114,31 @@ vec3 bezier3(vec3 a, vec3 b, vec3 c, vec3 d, float t) {
   return a * (u * u * u) + b * (3.0 * u * u * t) + c * (3.0 * u * t * t) + d * (t * t * t);
 }
 
-vec3 sinkTarget(vec2 uv) {
-  vec3 s0 = vec3(-2.8, 0.36 * sin(-2.8 * 0.62 - uTime * 0.09), 0.0);
-  vec3 s1 = s0 + vec3(-0.9, 0.0, 0.0);
-  vec3 s3 = uSink;
-  vec3 s2 = s3 + vec3(0.0, uSinkR * 5.0, 0.0);
+/* Where this bead's place on the belt has got to: along >= 0 is still in
+   the stream; below that, -along / len is how far down the curve into the
+   engine (1 = in it). */
+void sinkCurve(vec2 uv, out vec3 s0, out vec3 s1, out vec3 s2, out vec3 s3, out float len, out float along) {
+  s0 = vec3(-2.8, 0.36 * sin(-2.8 * 0.62 - uTime * 0.09), 0.0);
+  s1 = s0 + vec3(-0.9, 0.0, 0.0);
+  s3 = uSink;
+  s2 = s3 + vec3(0.0, uSinkR * 5.0, 0.0);
   // Roughly the curve's length: between its chord and its control polygon.
-  float len = 0.5 * (distance(s0, s1) + distance(s1, s2) + distance(s2, s3) + distance(s0, s3));
-  float along = hash12(uv * 391.7) * 5.6 - uPour * (5.6 + len + 0.6);
+  len = 0.5 * (distance(s0, s1) + distance(s1, s2) + distance(s2, s3) + distance(s0, s3));
+  along = hash12(uv * 391.7) * 5.6 - uPour * (5.6 + len + 0.6);
+}
+
+/* True once this bead's place on the belt has reached the engine. */
+bool sinkReached(vec2 uv) {
+  vec3 s0, s1, s2, s3;
+  float len, along;
+  sinkCurve(uv, s0, s1, s2, s3, len, along);
+  return -along >= len;
+}
+
+vec3 sinkTarget(vec2 uv) {
+  vec3 s0, s1, s2, s3;
+  float len, along;
+  sinkCurve(uv, s0, s1, s2, s3, len, along);
   if (along >= 0.0) return streamAt(uv, along - 2.8);
   float t = min(-along / max(len, 1e-3), 1.0);
   float h3 = hash12(uv * 257.1 + 23.0);
@@ -180,7 +198,10 @@ void main() {
   // instead of snapping into place all at once.
   // Flowing into the crystal, beads keep close to the moving belt so the
   // stream stays a stream; a little spread still lets it trail.
-  float eagerness = mix(0.55 + seed * 0.90, 1.3 + seed * 0.8, uSinkW);
+  // Between career glyphs the spread is narrow and fast (owner's call: the
+  // next sculpture should form a bit faster): with the default spread the
+  // slowest beads were still arriving well over a second after the rest.
+  float eagerness = mix(mix(0.55 + seed * 0.90, 1.0 + seed * 0.45, uQuick), 1.3 + seed * 0.8, uSinkW);
 
   vec3 acceleration = (target - pos) * uStiffness * eagerness;
 
@@ -198,11 +219,26 @@ void main() {
   vel += acceleration * uDelta;
   vel *= uDamping;
 
+  /* Absorbed into the engine (velocity.w, sticky). Hiding beads only while
+     they sat near the engine was not enough: scrolling carries the crystal
+     up, the springs lag, and absorbed beads dropped out of the radius below
+     it and were drawn again, a strand hanging from the ice. So a bead that
+     reaches the engine is marked, rides exactly on it (placed there by this
+     velocity, whatever the crystal does) and is not drawn (POINTS_VERTEX).
+     It lets go only when its place on the belt no longer ends in the engine
+     (the pour running back out) or the field hands it on (uTake), and then
+     flows back out of the engine itself. */
+  float absorbed = velData.w;
+  float holding = dot(w, isSink);
+  if (holding < 0.5 || !sinkReached(uv)) absorbed = 0.0;
+  else if (length(pos - uSink) < uSinkR) absorbed = 1.0;
+  if (absorbed > 0.5) vel = (uSink - pos) / max(uDelta, 1e-4);
+
   // One NaN bead is enough to black out a block of the screen: bloom's
   // mip chain spreads it across the coarsest levels. Recover, don't carry it.
   if (any(isnan(vel)) || any(isinf(vel))) vel = vec3(0.0);
 
-  gl_FragColor = vec4(vel, velData.w);
+  gl_FragColor = vec4(vel, absorbed);
 }
 `;
 
@@ -412,6 +448,8 @@ void main() {
   // ice as it lands instead of hanging beside it.
   float arrived = 1.0 - smoothstep(0.7, 1.3, length(pos - uSink) / max(uSinkR, 1e-3));
   if (min(uSinkW * 4.0, 1.0) * arrived > fract(aSeed * 13.73)) gl_PointSize = 0.0;
+  // Once absorbed it stays gone, wherever the springs would have left it.
+  if (texture2D(uVelocities, aRef).w > 0.5) gl_PointSize = 0.0;
 }
 `;
 

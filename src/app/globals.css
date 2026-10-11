@@ -41,6 +41,15 @@
   --c-glass:       rgb(244 246 249 / 0.48);
   --c-glass-hi:    rgb(248 250 252 / 0.72);
   --blur-glass:    blur(20px) saturate(120%);
+  /* The Experience timeline's filament: an energised fibre over the fog.
+     Cyan-blue to read on a pale ground (a white glow vanishes there), kept
+     thin and low-alpha so it stays a strand of light, not neon. */
+  --c-filament:      #2f8fcf;
+  --c-filament-dim:  #8db8d8;
+  --c-filament-base: rgb(80 110 140 / 0.32);
+  --c-filament-glow: rgb(58 160 225 / 0.55);
+  --c-filament-haze: rgb(80 175 235 / 0.16);
+  --c-filament-core: #f5fbff;
   /* The dossier's fog: heavier than glass, cleared towards the centre so the
      crystal behind it reads as a cold glow under the diagram. */
   --c-veil-clear:  rgb(221 225 231 / 0.56);

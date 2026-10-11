@@ -1,9 +1,9 @@
 'use client';
 
-import { useRef, type CSSProperties } from 'react';
+import { useId, useRef, type CSSProperties } from 'react';
 import { gsap, useGSAP, ScrollTrigger } from '@/lib/gsap';
 import { Chapter } from './Chapter';
-import { scrollTo } from './SmoothScroll';
+import { scrollTo, settleTo, smoothScrollActive, smoothScrollState } from './SmoothScroll';
 import { chapters, experience, type ExperienceGlyph, type ExperienceStation } from '@/config/content';
 import { experienceState, STATION_CENTRES } from '@/lib/experienceState';
 import styles from './Thaw.module.css';
@@ -12,7 +12,7 @@ import styles from './Thaw.module.css';
    THAW — EXPERIENCE
 
    The career as a signal path. On a wide screen with motion on, the chapter
-   holds the viewport for about four screens while a stream of beads runs
+   holds the viewport for about five screens while a stream of beads runs
    through it and gathers, station by station, into a sculpture of the work
    (the field does that: ParticleField, careerGlyphs.ts). This component owns
    the reading side: each station's text rises in as its sculpture forms and
@@ -33,6 +33,13 @@ const HOLD = '(min-width: 900px)';
 const LIST = '(max-width: 899px)';
 
 const formatCount = (v: number) => String(Math.round(v));
+
+/** The held chapter's rest points: its ends and the stations between. */
+const STOPS = [0, ...STATION_CENTRES, 1];
+const nearestStop = (p: number) => STOPS.reduce((a, c) => (Math.abs(p - c) < Math.abs(p - a) ? c : a));
+/* Settle once the reader's input has paused this long (the coast's end is
+   already known, so there is no need to wait for it). */
+const SETTLE_IDLE_MS = 160;
 
 /* Labels follow their sculpture: ParticleField projects each anchor every
    frame; this moves the label there. Transform and opacity only. */
@@ -65,9 +72,17 @@ function ladderMarks(station: ExperienceStation) {
   ]).flat();
 }
 
+/* The filament's light near a milestone: how close (in progress units) the
+   pulse must be before its aura starts to brighten. */
+const MILESTONE_REACH = 0.08;
+/** The pulse's trail, in px: shortened at the start so it never pokes out
+    left of the filament. */
+const TRAIL = 140;
+
 export function Thaw() {
   const ref = useRef<HTMLDivElement>(null);
   const chapter = chapters[1];
+  const filamentId = useId().replace(/:/g, '');
 
   useGSAP(
     () => {
@@ -149,7 +164,10 @@ export function Thaw() {
         const nodes = gsap.utils.toArray<HTMLButtonElement>('[data-node]', root);
         const track = root.querySelector<HTMLElement>('[data-track]');
         const fill = root.querySelector<HTMLElement>('[data-fill]');
+        const fillInner = root.querySelector<HTMLElement>('[data-fill-inner]');
         const bead = root.querySelector<HTMLElement>('[data-bead]');
+        const aura = root.querySelector<HTMLElement>('[data-aura]');
+        const trail = root.querySelector<HTMLElement>('[data-trail]');
         const counts = stations.map((el) => el.querySelector<HTMLElement>('[data-count]'));
         counts.forEach((el) => el && (el.textContent = '0'));
 
@@ -161,7 +179,11 @@ export function Thaw() {
           });
           if (best === active) return;
           active = best;
-          nodes.forEach((n, i) => n.toggleAttribute('aria-current', i === best));
+          nodes.forEach((n, i) => {
+            n.toggleAttribute('aria-current', i === best);
+            // Milestones already passed keep a quiet mark of it.
+            n.toggleAttribute('data-done', i < best);
+          });
         };
 
         const st = ScrollTrigger.create({
@@ -175,13 +197,59 @@ export function Thaw() {
           // onUpdate stops when the trigger is inactive: pin the ends.
           onLeave: () => (experienceState.progress = 1),
           onLeaveBack: () => (experienceState.progress = 0),
+          /* Settle on the NEAREST station when the scroll stops. GSAP's
+             default snap is directional and projects the scroll's speed, so
+             the slightest nudge past a station sent the reader on to the
+             next one (owner: "2024-26 scrolls over too fast to 2026-").
+             Now a small scroll settles back, and moving on takes scrolling
+             past the halfway point between two stations. The delay keeps
+             the snap from starting while a smooth scroll is still
+             coasting. */
           snap: {
-            snapTo: [0, ...STATION_CENTRES, 1],
-            duration: { min: 0.3, max: 0.8 },
-            delay: 0.08,
+            // Under Lenis this stands down (returns where it is) and the
+            // scrollEnd listener below settles through Lenis instead.
+            snapTo: (value: number) => (smoothScrollActive() ? value : nearestStop(value)),
+            directional: false,
+            inertia: false,
+            duration: { min: 0.35, max: 0.9 },
+            delay: 0.15,
             ease: 'power2.inOut',
           },
         });
+
+        /* With Lenis running, settle on the nearest station through Lenis
+           itself, and early: as soon as the reader's input has paused and
+           the coast has faded to a crawl, not after it has stopped dead
+           (waiting for scrollEnd held the page off-station for ~1.5 s,
+           owner: "make the settle trigger sooner"). scrollEnd stays as a
+           backstop. */
+        const settle = () => {
+          const state = smoothScrollState();
+          if (!smoothScrollActive() || !st.isActive || state.settling) return;
+          // Decided from where the coast will END (Lenis's target), so a
+          // scroll past halfway that is still coasting goes on, not back.
+          const span = st.end - st.start;
+          const ahead = Math.min(Math.max((state.target - st.start) / span, 0), 1);
+          if (state.target > st.end || state.target < st.start) return; // leaving the chapter
+          const y = st.start + nearestStop(ahead) * span;
+          const off = Math.abs(window.scrollY - y);
+          if (off < 2) return;
+          settleTo(y, Math.min(Math.max(off / 900, 0.4), 0.9));
+        };
+        ScrollTrigger.addEventListener('scrollEnd', settle);
+        let lastInput = 0;
+        const onInput = () => (lastInput = performance.now());
+        window.addEventListener('wheel', onInput, { passive: true });
+        window.addEventListener('touchmove', onInput, { passive: true });
+        window.addEventListener('keydown', onInput);
+        const early = () => {
+          if (!smoothScrollActive() || !lastInput) return;
+          const idle = performance.now() - lastInput;
+          if (idle < SETTLE_IDLE_MS) return;
+          lastInput = 0; // once per gesture
+          settle();
+        };
+        gsap.ticker.add(early);
 
         /* The reading side, scrubbed against the same span. Positions are in
            progress units: the timeline is exactly 1 long. */
@@ -196,7 +264,16 @@ export function Thaw() {
           },
         });
         tl.set({}, {}, 1);
-        if (fill) tl.fromTo(fill, { scaleX: 0 }, { scaleX: 1, duration: 1 }, 0);
+        /* The lit filament is revealed by two opposing translates (a window
+           sliding right over a strip sliding back), not by scaleX: transform
+           only, and its blurred glow is never stretched. The pulse rides the
+           same scrubbed span, so it and the light it leaves never part. */
+        if (fill && fillInner) {
+          // x pinned too: under reduced motion this setup runs twice, and the
+          // second run read the first one's transform back in as a stray px x.
+          tl.fromTo(fill, { xPercent: -100, x: 0 }, { xPercent: 0, x: 0, duration: 1 }, 0);
+          tl.fromTo(fillInner, { xPercent: 100, x: 0 }, { xPercent: 0, x: 0, duration: 1 }, 0);
+        }
         if (bead && track) tl.fromTo(bead, { x: 0 }, { x: () => track.offsetWidth, duration: 1 }, 0);
         // The timeline leaves with the last station, before the shell lets go.
         const timeline = root.querySelector<HTMLElement>('[data-timeline]');
@@ -214,8 +291,10 @@ export function Thaw() {
           gsap.set(rules, { scaleX: 0 });
           tl.to(parts, { opacity: 1, y: 0, duration: 0.07, stagger: 0.01, ease: 'power2.out' }, c - 0.12);
           tl.to(rules, { scaleX: 1, duration: 0.08, stagger: 0.012, ease: 'power2.inOut' }, c - 0.09);
-          tl.to(parts, { opacity: 0, y: sink, duration: 0.05, stagger: 0.006, ease: 'power1.in' }, c + 0.075);
-          tl.to(rules, { scaleX: 0, duration: 0.05, ease: 'power1.in' }, c + 0.08);
+          // Held a little past the station before fading, so the longer
+          // travel between stations doesn't leave the column empty for long.
+          tl.to(parts, { opacity: 0, y: sink, duration: 0.05, stagger: 0.006, ease: 'power1.in' }, c + 0.09);
+          tl.to(rules, { scaleX: 0, duration: 0.05, ease: 'power1.in' }, c + 0.095);
         });
 
         const unfollow = followMarks(root);
@@ -223,7 +302,26 @@ export function Thaw() {
         /* The figures count up as their station arrives, read straight
            from the scroll each frame, so they can never stick part-way. */
         const shown = counts.map(() => -1);
+        let glow = -1;
+        let reach = -1;
         const place = () => {
+          /* The pulse's light, from where the pulse actually is (the scrubbed
+             timeline, not the raw scroll): its aura gathers as it nears a
+             milestone, and its trail is cut short at the filament's start. */
+          const q = tl.progress();
+          const near = Math.max(
+            ...STATION_CENTRES.map((c) => Math.max(0, 1 - Math.abs(q - c) / MILESTONE_REACH)),
+          );
+          const g = Math.round(near * near * (3 - 2 * near) * 100) / 100;
+          if (aura && g !== glow) {
+            glow = g;
+            gsap.set(aura, { opacity: 0.45 + 0.55 * g, scale: 0.85 + 0.35 * g });
+          }
+          const r = track ? Math.round(Math.min(1, (q * track.offsetWidth) / TRAIL) * 100) / 100 : 1;
+          if (trail && r !== reach) {
+            reach = r;
+            gsap.set(trail, { scaleX: r });
+          }
           const p = experienceState.progress;
           counts.forEach((el, i) => {
             if (!el) return;
@@ -243,7 +341,7 @@ export function Thaw() {
           return () => node.removeEventListener('click', go);
         });
 
-        // The section just grew four screens tall: re-measure everything below.
+        // The section just grew five screens tall: re-measure everything below.
         const raf = requestAnimationFrame(() => ScrollTrigger.refresh());
 
         return () => {
@@ -251,16 +349,33 @@ export function Thaw() {
           gsap.ticker.remove(place);
           unfollow();
           jumps.forEach((off) => off());
+          ScrollTrigger.removeEventListener('scrollEnd', settle);
+          gsap.ticker.remove(early);
+          window.removeEventListener('wheel', onInput);
+          window.removeEventListener('touchmove', onInput);
+          window.removeEventListener('keydown', onInput);
           st.kill();
           tl.scrollTrigger?.kill();
           tl.kill();
           delete section.dataset.layout;
           experienceState.progress = 0;
           counts.forEach((el, i) => el && (el.textContent = formatCount(experience[i].metric.value)));
-          gsap.set([...stations.flatMap((s) => Array.from(s.querySelectorAll('[data-part], [data-rule]'))), fill, bead, timeline], {
-            clearProps: 'all',
+          gsap.set(
+            [
+              ...stations.flatMap((s) => Array.from(s.querySelectorAll('[data-part], [data-rule]'))),
+              fill,
+              fillInner,
+              bead,
+              aura,
+              trail,
+              timeline,
+            ].filter(Boolean),
+            { clearProps: 'all' },
+          );
+          nodes.forEach((n) => {
+            n.removeAttribute('aria-current');
+            n.removeAttribute('data-done');
           });
-          nodes.forEach((n) => n.removeAttribute('aria-current'));
           requestAnimationFrame(() => ScrollTrigger.refresh());
         };
       });
@@ -286,8 +401,52 @@ export function Thaw() {
 
         <nav className={styles.timeline} aria-label="Career timeline" data-timeline>
           <div className={styles.track} data-track>
-            <span className={styles.trackFill} data-fill aria-hidden="true" />
-            <span className={styles.bead} data-bead aria-hidden="true" />
+            {/* The lit filament: a window sliding right over a strip sliding
+                back (see the timeline above). Glow, stroke and core are
+                drawn once; only the two translates move. */}
+            <span className={styles.lit} data-fill aria-hidden="true">
+              <span className={styles.litStrip} data-fill-inner>
+                <svg className={styles.filament} width="100%" height="100%">
+                  <defs>
+                    {/* userSpaceOnUse for both: a horizontal line has a
+                        zero-height bounding box, and a gradient or filter
+                        sized from it paints nothing. */}
+                    <linearGradient id={`${filamentId}-lit`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="100%" y2="0">
+                      <stop offset="0%" style={{ stopColor: 'var(--c-filament-dim)' }} />
+                      <stop offset="100%" style={{ stopColor: 'var(--c-filament)' }} />
+                    </linearGradient>
+                    <filter
+                      id={`${filamentId}-glow`}
+                      filterUnits="userSpaceOnUse"
+                      x="0"
+                      y="0"
+                      width="100%"
+                      height="100%"
+                    >
+                      <feGaussianBlur stdDeviation="2.4" />
+                    </filter>
+                  </defs>
+                  <line
+                    className={styles.filamentGlow}
+                    x1="0"
+                    y1="50%"
+                    x2="100%"
+                    y2="50%"
+                    filter={`url(#${filamentId}-glow)`}
+                  />
+                  <line className={styles.filamentLit} x1="0" y1="50%" x2="100%" y2="50%" stroke={`url(#${filamentId}-lit)`} />
+                  <line className={styles.filamentCore} x1="0" y1="50%" x2="100%" y2="50%" />
+                </svg>
+              </span>
+            </span>
+
+            {/* The pulse: a point of energy travelling the strand. */}
+            <span className={styles.pulse} data-bead aria-hidden="true">
+              <span className={styles.trail} data-trail />
+              <span className={styles.aura} data-aura />
+              <span className={styles.halo} />
+              <span className={styles.core} />
+            </span>
             {experience.map((station, i) => (
               <button
                 key={station.id}

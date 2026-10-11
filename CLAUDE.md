@@ -85,7 +85,10 @@ different heights (the archive is 230svh), so the particle field and camera read
 reduced motion included (owner's call: the held view is wanted on the owner's
 Mac, which has Reduce Motion on; everything in it is scroll-driven, and under
 reduced motion its text fades without sliding), Thaw sets
-`data-layout="pinned"` on its section (420svh, Chapter's shell sticky) and its
+`data-layout="pinned"` on its section (520svh, Chapter's shell sticky; the
+snap goes to the NEAREST station, `directional: false, inertia: false`: GSAP's
+default directional, velocity-projected snap sent a reader on to the next
+station on the slightest nudge, owner: "scrolls over too fast") and its
 ScrollTrigger writes `experienceState.progress`; SmoothScroll treats the
 section (data-span="whole", set in BOTH layouts) as "on" for its whole length,
 so `chapterT` sits flat at 1 there, and the field walks its own chain instead.
@@ -110,7 +113,11 @@ wider and its wheel spins up. Their clocks (uBook, uFlow, uPay, the wheel) are
 integrated so quickening never jumps them, and under reduced motion they run
 at half speed rather than freezing (ambient, not travel; the owner's Mac has
 reduce on). Flint's glyph was a depth-over-time terrain first; the owner said
-it did not read as an order book, so it is a literal ladder with prices now. Lessons: anything a glyph or the stream does must be
+it did not read as an order book, so it is a literal ladder with prices now. Between career glyphs the
+morph is quick (owner's call: "converted a bit faster"): `experienceState.smooth`
+follows at rate 6, and while a glyph is on (`uQuick`) beads get a stiffer spring
+and a narrow, fast arrival spread, so the next sculpture forms in well under a
+second instead of trailing stragglers. Lessons: anything a glyph or the stream does must be
 slow, because beads spring after moving targets with per-bead eagerness and a
 fast target smears a fine strand into a sheet (drawn shapes also get a stiffer
 spring and calmer turbulence); anything that must move FAST is applied at draw
@@ -119,7 +126,14 @@ simulated wheel: turning its targets smeared the spokes into a disc); the pointe
 space (`worldToLocal`), or it sits 2.75 units from the cursor; and a staggered
 `fromTo` inside a timeline only renders its first element's start immediately,
 so set start states explicitly. Never credit one employer's work to another:
-a station spanning two tags each fact with its company.
+a station spanning two tags each fact with its company. The timeline under the
+stations is an energised filament (owner's call): the track is the dim
+strand, the lit part an SVG (blurred glow, gradient stroke, white core)
+revealed by two opposing xPercent translates, and a pulse (core, breathing
+halo, aura, trail) rides the same scrubbed tween; Thaw's `place()` reads
+`tl.progress()` to swell the aura near a milestone. Keep `x: 0` pinned in
+those fromTos: under reduced motion the setup runs twice and the second
+read the first's transform back in as a stray px offset.
 
 **The canvas never unmounts** and has `pointer-events: none`. Interaction belongs to
 DOM elements: the archive shards are driven by real `<button>` slots, not raycasting.
@@ -290,7 +304,11 @@ hand-over moves no bead. As `uPour` rises the bundle slides along itself like a
 belt; past its pinched left end each bead follows one cubic curve that bends
 down and enters the engine from above as a fine thread (any real width packed
 65k beads into a solid rope), and beads that reach the engine are absorbed by
-density in POINTS_VERTEX. The slot weight is keyed to the crystal's own
+density in POINTS_VERTEX, and STAY absorbed: velocity.w is a sticky flag set
+when a bead reaches the engine, which then pins it on the engine and hides
+it until its place on the belt no longer ends there or the sink lets it go.
+Hiding by distance alone let scrolling (the crystal rises, the springs lag)
+drop absorbed beads out below the ice as a hanging strand. The slot weight is keyed to the crystal's own
 screen position, not chapter space, or most of it happened below the fold. The
 pour itself is not scrubbed (owner's call: past a point it should be sucked in
 on its own): it arms once the ice's top edge is over the bottom of the screen

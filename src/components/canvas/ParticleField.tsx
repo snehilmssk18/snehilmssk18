@@ -184,6 +184,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       uDelta: { value: 0 },
       ...slots,
       uStiffness: { value: 4.4 },
+      uQuick: { value: 0 },
       uDamping: { value: 0.93 },
       uTurbulence: { value: 0.46 },
       uNoiseScale: { value: 0.34 },
@@ -360,7 +361,9 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     const span = pour && index === 1 ? pourIn : pour && index === 2 ? smoothstep(0.4, 1, raw) : raw;
     const mix = span * span * (3 - 2 * span);
 
-    experienceState.smooth = damp(experienceState.smooth, experienceState.progress, 3.2, dt);
+    // Quick enough that the field keeps up with the station snap, so the
+    // next sculpture starts forming as the station arrives, not after.
+    experienceState.smooth = damp(experienceState.smooth, experienceState.progress, 6, dt);
     const chain = chainCoord(experienceState.smooth);
     const link = Math.min(Math.floor(chain), CHAIN.length - 2);
     const linkRaw = chain - link;
@@ -523,7 +526,11 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     // sprays across the reading column mid-transition.
     vu.uDispersion.value = dispersionRef.current * 0.30;
     // Drawn shapes hold tighter, so fine strands and edges stay crisp.
-    vu.uStiffness.value = 4.4 + 2.6 * drawn - dispersionRef.current * 1.9;
+    // The career glyphs go further: stiffer, and a narrow arrival spread
+    // (uQuick), so one sculpture becomes the next in well under a second.
+    const quick = Math.min(glyphWeight, 1);
+    vu.uQuick.value = quick;
+    vu.uStiffness.value = 4.4 + 2.6 * drawn + 4.0 * quick - dispersionRef.current * 1.9;
     // Calmer over a held glyph, so its silhouette stays crisp.
     vu.uTurbulence.value = (0.46 + Math.abs(scrollState.velocity) * 0.5) * (1 - 0.85 * drawn);
 
