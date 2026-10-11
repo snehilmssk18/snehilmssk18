@@ -78,6 +78,9 @@
 .bottom {
   display: flex;
   align-items: flex-end;
+  /* Lifted clear of the fold's foot (owner's call, raised again Oct 2026),
+     by height so short screens keep it clear of the name. */
+  margin-bottom: clamp(var(--s-8), 16vh, var(--s-20));
 }
 
 .tagline {

@@ -52,20 +52,22 @@ def arg(name, default):
 CORE = arg('core', 'v8')
 SCALE = arg('scale', 1.0)
 SAMPLES = arg('samples', 64)
-FRAMES = arg('frames', 96)  # rendered frames; the loop plays them there and back
+FRAMES = arg('frames', 120)  # one full end-over-end turn; the page picks the frame by scroll
 FROM = arg('from', 0)
 OUT_DIR = arg('outdir', os.path.join(ROOT, 'art', 'out', 'crystal', CORE))
 PUBLIC = os.path.join(ROOT, 'public', 'crystals')
 
 WIDTH, HEIGHT = 1024, 1280
 FPS = 20  # 96 frames there and back: a 9.5 s sway
-SWAY = math.radians(14)  # half-amplitude of the yaw sway: slow and subtle
-TILT = math.radians(1.5)  # a slow nod on x, a quarter period out of phase
+YAW = math.radians(-14)  # held three-quarter turn, so the ridged sides read
+# The crystal turns end over end about the camera's horizontal axis, a full
+# 360 over FRAMES (owner's call, after igloo.inc: it rolls through the fold
+# as it scrolls, showing its rocky top coming in and its base going out).
 CAM_DIST = 7.1
 CAM_FOV = math.radians(24)  # vertical
 LIGHT_GAIN = arg('gain', 1.0)
-COOL = (0.86, 0.93, 1.0)  # the reference's light is glacial, never neutral
-ICE_HALF = (0.78, 0.64, 1.08)  # half extents of the block, x y z
+COOL = (0.9, 0.94, 0.98)  # cool, but the ice reads slate grey-blue, not sky blue
+ICE_HALF = (0.92, 0.76, 1.14)  # half extents of the column, x y z
 CORE_BOX = (1.32, 1.05, 1.8)
 CORE_FIT = {'pencil': 0.8, 'orrery': 0.72}  # a long diagonal core reaches the faces before the box does
 CRACKS = 0  # crack sheets read as paper at this size; kept for larger cores  # the core is fitted inside this, after its yaw
@@ -97,7 +99,7 @@ def reset():
     c.use_denoising = True
     c.denoiser = 'OPENIMAGEDENOISE'
     c.max_bounces = 32
-    c.transmission_bounces = 24  # ice, bubbles and cracks stack up fast
+    c.transmission_bounces = arg('tbounces', 24)  # ice, bubbles and cracks stack up fast
     c.glossy_bounces = 8
     c.diffuse_bounces = 3
     c.volume_bounces = 2
@@ -120,7 +122,7 @@ def reset():
         scene.view_settings.look = 'AgX - High Contrast'
     except TypeError:
         pass
-    scene.view_settings.exposure = -0.8
+    scene.view_settings.exposure = arg('exposure', -1.1)
     return scene
 
 
@@ -323,7 +325,9 @@ def studio(scene):
 
     scale = LIGHT_GAIN
     # Backdrop: pale, behind; what the eye sees straight through the block.
-    card('Backdrop', (1.3, 2.6), (0.15, 3.6, 0.3), (0, 0, 0.3), 1.1 * scale, (0.72, 0.81, 0.93))
+    # Dim and grey: a bright pale one lit the whole block sky blue, where
+    # igloo.inc's read deep slate (Oct 2026).
+    card('Backdrop', (1.3, 2.6), (0.15, 3.6, 0.3), (0, 0, 0.3), arg('backdrop', 0.5) * scale, (0.6, 0.64, 0.7))
     # Overhead softbox: the bright top faces and the long reflections.
     card('Top', (3.2, 2.0), (0.3, -0.4, 4.6), (0, 0, 0), 5.0 * scale, COOL)
     # Key card front-left: big white sheets across the camera-facing faces.
@@ -411,7 +415,9 @@ def ice_material():
     nt.nodes.clear()
     out = nt.nodes.new('ShaderNodeOutputMaterial')
     bsdf = node(nt, 'ShaderNodeBsdfPrincipled')
-    bsdf.inputs['Base Color'].default_value = (0.9, 0.95, 1.0, 1)  # glacial: a cool cast, as in the reference
+    # Deep slate blue-grey, as igloo.inc's crystals (owner's call, Oct 2026):
+    # they read as dark ice, not pale glass.
+    bsdf.inputs['Base Color'].default_value = (0.6, 0.65, 0.72, 1)
     bsdf.inputs['Transmission Weight'].default_value = 1.0
     bsdf.inputs['IOR'].default_value = 1.31
     try:
@@ -476,17 +482,60 @@ def ice_material():
     nt.links.new(mix_h.outputs[0], bump.inputs['Height'])
 
     # Chips (material slot 1 via the cutters) get a coarse conchoidal relief.
-    chip = node(nt, 'ShaderNodeTexNoise', Scale=34.0, Detail=8.0, Roughness=0.7)
+    # Ribbing: hairlines running the length of the column (object z), in
+    # patches, as on igloo.inc's second crystal. Texture, not geometry.
+    rib_map = nt.nodes.new('ShaderNodeMapping')
+    rib_map.inputs['Scale'].default_value = (95.0, 95.0, 1.4)
+    nt.links.new(tc.outputs['Object'], rib_map.inputs['Vector'])
+    rib = node(nt, 'ShaderNodeTexNoise', Scale=1.0, Detail=3.0, Roughness=0.5)
+    nt.links.new(rib_map.outputs['Vector'], rib.inputs['Vector'])
+    rib_patch = node(nt, 'ShaderNodeTexNoise', Scale=1.1, Detail=1.0)
+    nt.links.new(tc.outputs['Object'], rib_patch.inputs['Vector'])
+    rib_mask = nt.nodes.new('ShaderNodeMapRange')
+    rib_mask.inputs['From Min'].default_value = 0.48
+    rib_mask.inputs['From Max'].default_value = 0.58
+    rib_mask.inputs['To Min'].default_value = 0.0
+    rib_mask.inputs['To Max'].default_value = arg('ribs', 0.22)
+    nt.links.new(rib_patch.outputs['Fac'], rib_mask.inputs['Value'])
+    # Next to nothing on the face towards the camera (owner's call: the
+    # ribbing streaked the window onto the core); it stays on the flanks.
+    rib_front = nt.nodes.new('ShaderNodeMapRange')
+    rib_front.inputs['From Min'].default_value = -0.25
+    rib_front.inputs['From Max'].default_value = -0.65
+    rib_front.inputs['To Min'].default_value = 1.0
+    rib_front.inputs['To Max'].default_value = 0.08
+    nt.links.new(nsep.outputs['Y'], rib_front.inputs['Value'])
+    rib_w = nt.nodes.new('ShaderNodeMath')
+    rib_w.operation = 'MULTIPLY'
+    nt.links.new(rib_mask.outputs['Result'], rib_w.inputs[0])
+    nt.links.new(rib_front.outputs['Result'], rib_w.inputs[1])
+    rib_bump = node(nt, 'ShaderNodeBump', Distance=0.008)
+    nt.links.new(rib_w.outputs[0], rib_bump.inputs['Strength'])
+    nt.links.new(rib.outputs['Fac'], rib_bump.inputs['Height'])
+    nt.links.new(bump.outputs['Normal'], rib_bump.inputs['Normal'])
+
+    # The breaks: fine crisp grit (a crackle of cells over fine noise) on
+    # flat knapped facets, so they sparkle rather than read as foam.
+    chip = node(nt, 'ShaderNodeTexNoise', Scale=70.0, Detail=10.0, Roughness=0.6)
     nt.links.new(tc.outputs['Object'], chip.inputs['Vector'])
-    chip_bump = node(nt, 'ShaderNodeBump', Strength=1.0, Distance=0.035)
-    nt.links.new(chip.outputs['Fac'], chip_bump.inputs['Height'])
+    cells = nt.nodes.new('ShaderNodeTexVoronoi')
+    cells.feature = 'DISTANCE_TO_EDGE'
+    cells.inputs['Scale'].default_value = 26.0
+    nt.links.new(tc.outputs['Object'], cells.inputs['Vector'])
+    grit = nt.nodes.new('ShaderNodeMix')
+    grit.data_type = 'FLOAT'
+    grit.inputs['Factor'].default_value = 0.45
+    nt.links.new(chip.outputs['Fac'], grit.inputs[2])
+    nt.links.new(cells.outputs['Distance'], grit.inputs[3])
+    chip_bump = node(nt, 'ShaderNodeBump', Strength=0.9, Distance=0.02)
+    nt.links.new(grit.outputs[0], chip_bump.inputs['Height'])
     nt.links.new(bump.outputs['Normal'], chip_bump.inputs['Normal'])
     attr = nt.nodes.new('ShaderNodeAttribute')
     attr.attribute_name = 'chip'
     nmix = nt.nodes.new('ShaderNodeMix')
     nmix.data_type = 'VECTOR'
     nt.links.new(attr.outputs['Fac'], nmix.inputs['Factor'])
-    nt.links.new(bump.outputs['Normal'], nmix.inputs[4])
+    nt.links.new(rib_bump.outputs['Normal'], nmix.inputs[4])
     nt.links.new(chip_bump.outputs['Normal'], nmix.inputs[5])
     nt.links.new(nmix.outputs[1], bsdf.inputs['Normal'])
 
@@ -500,7 +549,7 @@ def ice_material():
     nt.links.new(rough.outputs['Result'], rmax.inputs[0])
     chip_r = nt.nodes.new('ShaderNodeMath')
     chip_r.operation = 'MULTIPLY'
-    chip_r.inputs[1].default_value = 0.32
+    chip_r.inputs[1].default_value = 0.42
     nt.links.new(attr.outputs['Fac'], chip_r.inputs[0])
     nt.links.new(chip_r.outputs[0], rmax.inputs[1])
     nt.links.new(rmax.outputs[0], bsdf.inputs['Roughness'])
@@ -518,12 +567,37 @@ def ice_material():
         pass
 
     vol = nt.nodes.new('ShaderNodeVolumePrincipled')
-    vol.inputs['Color'].default_value = (0.8, 0.88, 0.98, 1)
-    vol.inputs['Density'].default_value = 0.15
+    # Clear, not foggy: the slate is a tint, so the core reads sharp and big
+    # through it, as in the reference. A dense volume blurred it to mush.
+    vol.inputs['Color'].default_value = (0.55, 0.6, 0.67, 1)
+    vol.inputs['Density'].default_value = arg('density', 0.14)
     vol.inputs['Anisotropy'].default_value = 0.35
-    vol.inputs['Absorption Color'].default_value = (0.7, 0.81, 0.95, 1)
+    vol.inputs['Absorption Color'].default_value = (0.5, 0.57, 0.67, 1)
 
-    nt.links.new(shadow_pass(nt, bsdf.outputs[0]), out.inputs['Surface'])
+    # The broken ends are rock-like: frost packed into the fractures, a
+    # pale diffuse caught in patches, under the same ice surface.
+    frost = node(nt, 'ShaderNodeBsdfPrincipled')
+    frost.inputs['Base Color'].default_value = (0.78, 0.83, 0.9, 1)
+    frost.inputs['Roughness'].default_value = 0.65
+    nt.links.new(chip_bump.outputs['Normal'], frost.inputs['Normal'])
+    speck = node(nt, 'ShaderNodeTexNoise', Scale=22.0, Detail=6.0, Roughness=0.65)
+    nt.links.new(tc.outputs['Object'], speck.inputs['Vector'])
+    speck_r = nt.nodes.new('ShaderNodeMapRange')
+    speck_r.inputs['From Min'].default_value = 0.5
+    speck_r.inputs['From Max'].default_value = 0.68
+    speck_r.inputs['To Min'].default_value = 0.0
+    speck_r.inputs['To Max'].default_value = arg('frost', 0.1)
+    nt.links.new(speck.outputs['Fac'], speck_r.inputs['Value'])
+    frost_w = nt.nodes.new('ShaderNodeMath')
+    frost_w.operation = 'MULTIPLY'
+    nt.links.new(speck_r.outputs['Result'], frost_w.inputs[0])
+    nt.links.new(attr.outputs['Fac'], frost_w.inputs[1])
+    surf = nt.nodes.new('ShaderNodeMixShader')
+    nt.links.new(frost_w.outputs[0], surf.inputs[0])
+    nt.links.new(bsdf.outputs[0], surf.inputs[1])
+    nt.links.new(frost.outputs[0], surf.inputs[2])
+
+    nt.links.new(shadow_pass(nt, surf.outputs[0]), out.inputs['Surface'])
     nt.links.new(vol.outputs[0], out.inputs['Volume'])
     m.cycles.volume_interpolation = 'LINEAR'
     try:
@@ -572,82 +646,110 @@ def crack_material():
 
 
 def ice_block(rng, pivot):
-    """A block of lake ice: broad sawn faces, then chipped at the corners.
-
-    Hull of points on a squashed ellipsoid → a few big facets, like the
-    reference's. Cutters (small random hulls) are subtracted around the edges
-    for conchoidal chips; their faces carry a `chip` attribute so the
-    shader can give them a coarser surface."""
-    # Fixed proportions, the reference's tall slab (w:h about 0.6); the core
-    # is fitted inside it, never the other way round.
+    """A column of clear ice snapped off at both ends, after igloo.inc's
+    crystals: big flat leaning facets, and ends knapped into crisp angular
+    chips. Every break is a planar cut (a box subtracted at a random tilt),
+    so a fracture is a cluster of flat facets meeting at sharp edges, as
+    real broken ice is. Displacing a fine remesh with noise made foam and
+    round lumps instead (Oct 2026). The fine grit on the breaks and the
+    ribbing on the sides are surface texture (the shader), never geometry.
+    Cutter faces carry `chip` = 1 so the shader knows a break."""
     rx, ry, rz = ICE_HALF
     pts = []
-    for i in range(13):
-        u = rng.uniform(-0.92, 0.92)
-        a = rng.uniform(0, math.tau)
-        r = (1 - u * u) ** 0.35  # fuller than an ellipsoid: a block, not an egg
-        jitter = rng.uniform(0.88, 1.06)
-        pts.append(Vector((r * math.cos(a) * rx * jitter, r * math.sin(a) * ry * jitter, u * rz)))
-    # Top and bottom caps, steeply tilted and uneven: a level ring of cap
-    # points makes a level crease that reads as a ruled line across the block.
-    for z, tilt in ((rz, 0.34), (-rz, -0.28)):
-        for k in range(5):
-            a = k / 5 * math.tau + rng.uniform(-0.3, 0.3)
-            pts.append(Vector((math.cos(a) * rx * 0.62, math.sin(a) * ry * 0.62,
-                               z * 0.94 + math.cos(a) * tilt + rng.uniform(-0.09, 0.09))))
+    sides = 6
+    phase = rng.uniform(0, math.tau)
+    taper = rng.uniform(0.03, 0.08) * rng.choice((-1, 1))
+    for k in range(sides):
+        a = phase + k / sides * math.tau + rng.uniform(-0.22, 0.22)
+        for z in (-0.92, 0.0, 0.92):
+            r = rng.uniform(0.86, 1.04) * (1 + taper * z)
+            da = rng.uniform(-0.08, 0.08)
+            pts.append(Vector((math.cos(a + da) * rx * r, math.sin(a + da) * ry * r,
+                               (z + rng.uniform(-0.05, 0.05)) * rz)))
     bm = hull(pts)
     ice = mesh_object('Ice', bm, pivot)
     ice.data.materials.append(ice_material())
 
-    # Chips. A few big conchoidal breaks at the corners, then many small
-    # bites along the edges: the crushed, granular rim real ice has where it
-    # was knocked about, and the strongest cue that this is ice, not glass.
     cutters = []
-    me = ice.data
-    verts = [v.co.copy() for v in me.vertices]
-    sharp = [e for e in me.edges
-             if (me.vertices[e.vertices[0]].co - me.vertices[e.vertices[1]].co).length > 0.12]
 
-    def cutter(base, s, flat, n=12):
-        cp = []
-        for _ in range(n):
-            d = Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1))).normalized()
-            cp.append(Vector((d.x * s, d.y * s, d.z * s * flat)))
-        c = mesh_object(f'Cutter{len(cutters)}', hull(cp))
-        c.location = base
-        c.rotation_euler = (rng.uniform(0, math.tau), rng.uniform(0, math.tau), rng.uniform(0, math.tau))
+    def slab(centre, normal, depth, size):
+        """A box whose inner face is a plane `depth` inside the surface
+        along `normal`: subtracting it shears off a flat facet."""
+        bmc = bmesh.new()
+        bmesh.ops.create_cube(bmc, size=1.0)
+        c = mesh_object(f'Cut{len(cutters)}', bmc)
+        c.scale = (size, size, size)
+        n = normal.normalized()
+        c.rotation_mode = 'QUATERNION'
+        c.rotation_quaternion = Vector((0, 0, 1)).rotation_difference(n)
+        c.location = centre + n * (size / 2 - depth)
         c.hide_render = True
         cutters.append(c)
 
-    for i in range(7):
-        cutter(verts[rng.randrange(len(verts))], rng.uniform(0.2, 0.38), rng.uniform(0.35, 0.6))
-    for i in range(46):
-        e = sharp[rng.randrange(len(sharp))]
-        a, b = me.vertices[e.vertices[0]].co, me.vertices[e.vertices[1]].co
-        t = rng.uniform(0.1, 0.9)
-        cutter(a.lerp(b, t), rng.uniform(0.03, 0.11), rng.uniform(0.3, 0.7), n=9)
+    def tilt(n, spread):
+        return (n + Vector((rng.gauss(0, spread), rng.gauss(0, spread), rng.gauss(0, spread)))).normalized()
 
-    # Mark the original faces 0; cutter faces inherit 1 through the boolean.
+    # The ends: a few big planes that set the break, then smaller ones
+    # nibbling its rim and face, each at its own tilt.
+    for zs in (1, -1):
+        up = Vector((0, 0, zs))
+        for _ in range(3):
+            a = rng.uniform(0, math.tau)
+            c = Vector((math.cos(a) * rx * 0.5, math.sin(a) * ry * 0.5, zs * rz))
+            slab(c, tilt(up + Vector((math.cos(a), math.sin(a), 0)) * 0.25, 0.12), rng.uniform(0.06, 0.16), 2.4)
+        for _ in range(arg('nibbles', 40)):
+            a = rng.uniform(0, math.tau)
+            r = rng.uniform(0.3, 1.0)
+            c = Vector((math.cos(a) * rx * r, math.sin(a) * ry * r, zs * rz * rng.uniform(0.8, 0.98)))
+            out = Vector((math.cos(a) * r, math.sin(a) * r, zs * rng.uniform(0.6, 1.4)))
+            slab(c, tilt(out, 0.35), rng.uniform(0.02, 0.08), rng.uniform(0.25, 0.5))
+    # A couple of long breaks down the sides: left and right only, never the
+    # face towards the camera (-y), which stays a clear window onto the core.
+    for k in range(2):
+        a = (0 if k == 0 else math.pi) + rng.uniform(-0.5, 0.5)
+        c = Vector((math.cos(a) * rx, math.sin(a) * ry, rz * rng.uniform(-0.5, 0.5)))
+        slab(c, tilt(Vector((math.cos(a), math.sin(a), rng.uniform(-0.4, 0.4))), 0.15), rng.uniform(0.06, 0.12), 1.4)
+
     for obj, value in [(ice, 0.0)] + [(c, 1.0) for c in cutters]:
-        a = obj.data.attributes.new('chip', 'FLOAT', 'FACE')
-        a.data.foreach_set('value', [value] * len(obj.data.polygons))
+        attr = obj.data.attributes.new('chip', 'FLOAT', 'FACE')
+        attr.data.foreach_set('value', [value] * len(obj.data.polygons))
 
+    def volume(o):
+        b = bmesh.new()
+        b.from_mesh(o.data)
+        v = b.calc_volume(signed=False)
+        b.free()
+        return v
+
+    # One cut at a time, keeping the mesh as it was if a cut goes wrong:
+    # all at once, one bad intersection among eighty wiped out the block.
+    whole = volume(ice)
+    kept = 0
     for c in cutters:
+        before = ice.data.copy()
+        v0 = volume(ice)
         mod = ice.modifiers.new(c.name, 'BOOLEAN')
         mod.operation = 'DIFFERENCE'
         mod.solver = 'EXACT'
         mod.object = c
-    apply_modifiers(ice)
-    for c in cutters:
+        apply_modifiers(ice)
+        v1 = volume(ice)
+        if v1 < v0 * 0.85 or v1 < whole * 0.55 or len(ice.data.polygons) == 0:
+            old = ice.data
+            ice.data = before
+            bpy.data.meshes.remove(old)
+        else:
+            kept += 1
+            bpy.data.meshes.remove(before)
         bpy.data.objects.remove(c, do_unlink=True)
+    print('CUTS KEPT', kept, 'of', len(cutters), 'volume', round(volume(ice) / whole, 3))
 
     # A hair of bevel so every edge catches a highlight line.
     bev = ice.modifiers.new('Bevel', 'BEVEL')
-    bev.width = 0.008
+    bev.width = 0.006
     bev.segments = 2
     bev.limit_method = 'ANGLE'
     bev.angle_limit = math.radians(25)
-    bev.harden_normals = False
     apply_modifiers(ice)
     for p in ice.data.polygons:
         p.use_smooth = False
@@ -1446,19 +1548,19 @@ def envelope(core_meshes, pivot, target_faces=800, voxel=0.06):
 # Motion
 # --------------------------------------------------------------------------
 
-def pose(i):
-    """Frame i of FRAMES covers one sweep, -SWAY → +SWAY, eased at the ends
-    like a pendulum. The page plays the sweep forward then back, which is
-    the same motion as a full sine period with half the renders."""
-    t = i / max(FRAMES - 1, 1)
-    yaw = -SWAY * math.cos(math.pi * t)
-    tilt = TILT * math.sin(math.pi * t)
-    return yaw, tilt
+def turn(i):
+    """Frame i of FRAMES is the crystal turned i/FRAMES of a full turn end
+    over end. At a negative turn its top leans towards the camera (how it
+    comes up into the fold), at a positive one its base does (how it
+    leaves). Frame 0 faces the camera."""
+    return math.tau * i / FRAMES
 
 
-def apply_pose(pivot, i):
-    yaw, tilt = pose(i)
-    pivot.rotation_euler = (tilt, 0, yaw)
+def apply_pose(pivot, i, angle=None):
+    theta = turn(i) if angle is None else angle
+    # Held yaw first, then the turn about the camera's horizontal axis.
+    pivot.rotation_mode = 'ZYX'
+    pivot.rotation_euler = (-theta, 0, YAW)
     bpy.context.view_layer.update()
 
 
@@ -1523,7 +1625,7 @@ def export_meta(scene, cam, pivot, env):
         'core': CORE,
         'fps': FPS,
         'frames': FRAMES,
-        'loop': 'pingpong',
+        'loop': 'turn',  # frame i is i/frames of a full turn; the page picks it by scroll
         'aspect': WIDTH / HEIGHT,
         'view': [c for row in view for c in row],  # row-major, Blender z-up
         'proj': [c for row in proj for c in row],  # row-major, OpenGL clip
@@ -1544,7 +1646,7 @@ def render():
     scene.render.image_settings.color_mode = 'RGBA'
     scene.render.image_settings.color_depth = '8'
     if '--still' in args:
-        apply_pose(pivot, int(FRAMES * 0.35))
+        apply_pose(pivot, 0, math.radians(arg('angle', 0.0)))
         scene.render.filepath = os.path.join(OUT_DIR, 'still.png')
         bpy.ops.render.render(write_still=True)
         bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT_DIR, f'{CORE}.blend'))
@@ -1566,20 +1668,60 @@ def render():
 
 
 def pack():
-    """PNG frames → stacked colour/alpha frames → H.264, plus the poster.
+    """PNG frames → one straight-alpha WebP per frame plus the poster; with
+    --video, also stacked colour/alpha frames → H.264 (the old sway path).
 
     Colour is premultiplied by alpha (over black) so the edge pixels the
     encoder blurs into the transparent area stay dark rather than haloing;
-    the page composites with premultiplied blending. The sweep is played
-    there and back inside the file, so the video loops on its own."""
+    the page composites with premultiplied blending. Every frame is a
+    keyframe: the page seeks to the frame its scroll position asks for,
+    backwards as often as forwards."""
     import numpy as np
+
+    scene = bpy.context.scene
+    scene.view_settings.view_transform = 'Standard'
+    scene.view_settings.look = 'None'
+    scene.view_settings.exposure = 0
+    scene.view_settings.gamma = 1
+    try:
+        scene.render.image_settings.media_type = 'IMAGE'
+    except AttributeError:
+        pass
+
+    # The turn ships as one straight-alpha WebP per frame: the page keeps the
+    # frames near the current angle decoded and swaps them instantly.
+    # Seeking a video per scroll step waited on the
+    # decoder every time and the turn lagged behind the scroll.
+    frame_dir = os.path.join(PUBLIC, CORE)
+    os.makedirs(frame_dir, exist_ok=True)
+    for f in os.listdir(frame_dir):
+        if f.endswith('.webp'):
+            os.remove(os.path.join(frame_dir, f))
+    scene.render.image_settings.file_format = 'WEBP'
+    scene.render.image_settings.color_mode = 'RGBA'
+    scene.render.image_settings.quality = arg('quality', 86)
+    for i in range(FRAMES):
+        img = bpy.data.images.load(os.path.join(OUT_DIR, f'f{i:03d}.png'))
+        img.save_render(filepath=os.path.join(frame_dir, f'f{i:03d}.webp'), scene=scene)
+        bpy.data.images.remove(img)
+    print('FRAMES', FRAMES, '->', frame_dir)
+
+    # Poster: facing the camera, the pose shown before the frames arrive.
+    img = bpy.data.images.load(os.path.join(OUT_DIR, 'f000.png'))
+    img.save_render(filepath=os.path.join(PUBLIC, f'{CORE}.webp'), scene=scene)
+    print('POSTER')
+    if '--video' not in args:
+        stale = os.path.join(PUBLIC, f'{CORE}.mp4')
+        if os.path.exists(stale):
+            os.remove(stale)
+        return
 
     stack_dir = os.path.join(OUT_DIR, 'stack')
     os.makedirs(stack_dir, exist_ok=True)
     for f in os.listdir(stack_dir):  # a shorter loop must not inherit old frames
         if f.startswith('s') and f.endswith('.png'):
             os.remove(os.path.join(stack_dir, f))
-    order = list(range(FRAMES)) + list(range(FRAMES - 2, 0, -1))
+    order = list(range(FRAMES))
     cache = {}
     for n, i in enumerate(order):
         dst = os.path.join(stack_dir, f's{n:04d}.png')
@@ -1595,7 +1737,13 @@ def pack():
             top = np.concatenate([rgb, np.ones_like(a)], axis=2)
             bottom = np.concatenate([np.repeat(a, 3, axis=2), np.ones_like(a)], axis=2)
             # Blender images are bottom-up: alpha goes first so it ends up below.
-            cache[i] = np.concatenate([bottom, top], axis=0)
+            stacked = np.concatenate([bottom, top], axis=0)
+            # H.264 needs even sides: pad a transparent column (alpha 0, colour 0).
+            if stacked.shape[1] % 2:
+                pad = np.zeros((stacked.shape[0], 1, 4), dtype=np.float32)
+                pad[..., 3] = 1
+                stacked = np.concatenate([stacked, pad], axis=1)
+            cache[i] = stacked
         frame = cache[i]
         h2, w = frame.shape[0], frame.shape[1]
         out = bpy.data.images.new('stack', w, h2, alpha=False)
@@ -1637,7 +1785,7 @@ def pack():
     r.ffmpeg.codec = 'H264'
     r.ffmpeg.constant_rate_factor = arg('crf', 'HIGH')
     r.ffmpeg.ffmpeg_preset = 'BEST'
-    r.ffmpeg.gopsize = FPS
+    r.ffmpeg.gopsize = 1  # all keyframes: scrubbed both ways, never played
     r.ffmpeg.audio_codec = 'NONE'
     os.makedirs(PUBLIC, exist_ok=True)
     r.filepath = os.path.join(PUBLIC, f'{CORE}_')
@@ -1648,8 +1796,8 @@ def pack():
         os.replace(os.path.join(PUBLIC, produced[0]), final)
     print('ENCODED', final)
 
-    # Poster: the middle of the sweep, the pose the reduced-motion page holds.
-    mid = FRAMES // 2
+    # Poster: facing the camera, the pose shown before the video arrives.
+    mid = 0
     img = bpy.data.images.load(os.path.join(OUT_DIR, f'f{mid:03d}.png'))
     try:
         scene.render.image_settings.media_type = 'IMAGE'

@@ -148,15 +148,27 @@ walls, posts and sky stay still; re-rendering the plate means re-checking that
 patch still frames the podium.
 
 **Project crystals with `core.plate` are path traced, not shaded live.**
-`art/scripts/crystal_core.py` builds the object frozen in ice in Cycles (chipped
-hull, hammered bump, frost volume, trapped bubbles, dark-field flags) and renders
-one yaw sweep; `--pack` plays it there and back into `public/crystals/<core>.mp4`
-with colour stacked over alpha (H.264 has none), plus a straight-alpha `.webp`
+`art/scripts/crystal_core.py` builds the object frozen in a column of ice in
+Cycles and renders one full turn end over end (`--frames 144`, 2.5° apart; the
+render skips frames already on disk, so doubling the count only renders the
+in-betweens once the old frames are renamed to the even slots); `--pack` writes
+each frame as a straight-alpha WebP in `public/crystals/<core>/fNNN.webp` (a
+stacked colour-over-alpha H.264 only with `--video`, for the old sway path),
+plus a straight-alpha `.webp`
 poster and a `.json` with the Blender camera, each frame's pivot matrix and the
 ice block's evenly re-triangulated surface (the hover mesh covers the whole
-crystal, not just the core: owner's call). The ice is glacial blue-slate with
-dense melt ripples on every face, matched to the owner's igloo.inc reference
-(Oct 2026); the core reads softened but legible through it. `IceCrystal` plays it on a camera-facing
+crystal, not just the core: owner's call). The crystal follows the owner's
+igloo.inc reference (Oct 2026): a column of clear slate blue-grey ice (a tint,
+not fog: a dense volume blurred the core to mush; the pale backdrop card is dim
+and grey, or the block went sky blue), big flat facets, faint hairline ribbing
+along its length in patches on the flanks only (owner's call: on the front it
+streaked the window onto the core), and both ends knapped: every break is a planar cut (a
+box subtracted at a random tilt), so fractures are flat facets meeting at sharp
+edges. Displacing a fine remesh with noise read as foam, and small round
+cutters as dimples. Cuts are applied one at a time and any that removes an
+implausible amount is undone (all at once, one bad intersection wiped out the
+block). Grit and ribbing are shader bump, never geometry. Long side breaks stay
+left and right: the face towards the camera is a clear window onto the core. `IceCrystal` plays it on a camera-facing
 plate (premultiplied blending, linearised in the shader) and draws the hover
 mesh by pushing the envelope through that camera and the pose of the frame on
 screen (requestVideoFrameCallback), so it registers with the picture. The
@@ -198,9 +210,24 @@ screen.
 a ray from the live camera through each slot's on-screen centre onto z = 0 every
 frame. Projects is a vertical stack of full-height stages, one per project (owner's
 call, after igloo.inc's portfolio): the crystal is centred in its stage and rises
-through the screen as you scroll, rolling a little (`ROLL`) and cross-dissolving
-with the next from a third of a screen out; scrolling spins its sway up via video
-playbackRate. Labels sit around it (title upper left with a leader that drops into
+through the screen as you scroll and turns over end over end as it goes, a
+full turn from entering to leaving (owner's call, from an igloo.inc screen
+recording): rocky top towards you as it rises in, face-on at the centre, base
+towards you as it leaves over the top edge, before the next turns up from below.
+The frame is picked from the slot's screen position (`TURN_SPAN`), followed on
+a critically damped spring (`TURN_SMOOTH`): a plain ease starts at full speed
+and read as a jolt per wheel notch (owner: "more smoothness and seamless
+flowing rotation"). Frames are fetched once the crystal nears the screen and only those
+around the current angle are decoded (ImageBitmaps, `FRAME_KEEP`), so a frame
+change is a texture swap. The nearest frame is shown alone: crossfading two
+poses a few degrees apart doubled every edge and read as blur while it turned
+(owner, Oct 2026); at 144 frames a step every ~11 px of scroll reads as
+smooth. One texture upload per frame change (both samplers read it); far off
+screen (`TURN_RELEASE`) the decoded frames are freed.
+Frames are rendered at full size (1024x1280) so retina screens don't enlarge
+them; the 0.8-scale renders looked soft. Seeking a video per scroll step waited on the
+decoder every time and the turn lagged behind the scroll (owner: "laggy"). It
+runs under reduced motion too, since it only follows the reader's scroll. Labels sit around it (title upper left with a leader that drops into
 the ice, readout right, call to action lower right, both inset clear of the rail).
 On the way in, the vault turns back into the stream at the end of Experience,
 and the stream flows on into the first crystal's engine (owner's calls, in

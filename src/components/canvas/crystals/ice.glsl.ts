@@ -36,6 +36,8 @@ export const PLATE_VERTEX = /* glsl */ `
 
 export const PLATE_FRAGMENT = /* glsl */ `
   uniform sampler2D uMap;
+  uniform sampler2D uMap2;  // the next frame of a turn (straight RGBA only)
+  uniform float uBlend;     // 0..1 towards uMap2, so a turn moves between frames
   uniform float uStacked;   // 1: video, colour over alpha; 0: straight RGBA poster
   uniform float uTexelY;    // half a texel of the stacked video, in uv
   uniform float uOpacity;
@@ -55,9 +57,12 @@ export const PLATE_FRAGMENT = /* glsl */ `
       a = clamp((a - 0.012) / 0.988, 0.0, 1.0);
       rgb = a > 0.002 ? premul / max(a, 0.002) : vec3(0.0);
     } else {
-      vec4 t = texture2D(uMap, vUv);
-      rgb = t.rgb;
-      a = t.a;
+      // Blend two frames as premultiplied colour, or the edges fringe.
+      vec4 t0 = texture2D(uMap, vUv);
+      vec4 t1 = texture2D(uMap2, vUv);
+      vec3 pm = mix(t0.rgb * t0.a, t1.rgb * t1.a, uBlend);
+      a = mix(t0.a, t1.a, uBlend);
+      rgb = a > 0.002 ? pm / a : vec3(0.0);
     }
     a *= uOpacity;
     if (a < 0.002) discard;
