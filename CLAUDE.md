@@ -95,8 +95,10 @@ so `chapterT` sits flat at 1 there, and the field walks its own chain instead.
 The list layout (phones) drives
 the same progress from the viewport centre passing each station's middle, so
 each sculpture still sits beside its station; without that the list showed a
-half-formed stream for every station. The chain: stream → pipeline → book → vault → stream (which then flows on into the first crystal's engine) (`chainCoord` in lib/experienceState.ts, wide plateaus at the
-station centres 0.2/0.5/0.8, which are also the snap points; glyphs morph
+half-formed stream for every station. The chain: pipeline → book → vault → stream (which then flows on into the first crystal's engine) (`chainCoord` in lib/experienceState.ts, wide plateaus at the
+station centres 0/0.42/0.84, which are also the ONLY snap points: the chapter
+opens on Yield3 · Propellyr, its text already in place, owner's call: an
+opening screen of just the stream was "not needed"; glyphs morph
 straight into each other: a detour through the stream between stations read
 as filler and took longer than the gap, owner's call). So the velocity
 pass blends up to THREE targets (uWeights/uKinds; kind 1 is the procedural

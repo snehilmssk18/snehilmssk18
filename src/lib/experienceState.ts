@@ -21,30 +21,30 @@ export const experienceState = {
 };
 
 /* Station centres along the held chapter, and the chain the field walks:
-   stream → pipeline → book → vault → stream. Each glyph holds through a
-   wide plateau around its station so it can be read, then morphs straight
-   into the next. The stream only opens and closes the chapter: a detour
-   through it between stations read as filler (owner's call). The closing
-   stream is the one that then flows on into the first project crystal's
-   engine (ParticleField, the sink). */
-export const STATION_CENTRES = [0.2, 0.5, 0.8] as const;
+   pipeline → book → vault → stream. The chapter opens ON the first station
+   (owner's call: no opening screen of just the stream): the intro sphere
+   becomes the pipeline directly and Yield3 · Propellyr is there as the
+   chapter arrives. Each glyph holds through a wide plateau around its
+   station, then morphs straight into the next (a detour through the stream
+   between stations read as filler). The closing stream is the one that
+   flows on into the first project crystal's engine (ParticleField, the
+   sink). The stations are also the only snap points. */
+export const STATION_CENTRES = [0, 0.42, 0.84] as const;
 
 const CHAIN_KEYS: [number, number][] = [
-  [0, 0],
-  [0.06, 0],
-  [0.13, 1],
-  [0.3, 1],
-  [0.4, 2],
-  [0.6, 2],
-  [0.7, 3],
-  [0.87, 3],
-  [0.94, 4],
+  [0, 1],
+  [0.16, 1],
+  [0.26, 2],
+  [0.58, 2],
+  [0.68, 3],
+  [0.9, 3],
+  [0.96, 4],
   [1, 4],
 ];
 
 /** Progress → position on the chain, 0 → 4. */
 export function chainCoord(p: number) {
-  if (p <= 0) return 0;
+  if (p <= 0) return CHAIN_KEYS[0][1];
   for (let i = 0; i < CHAIN_KEYS.length - 1; i++) {
     const [p0, c0] = CHAIN_KEYS[i];
     const [p1, c1] = CHAIN_KEYS[i + 1];

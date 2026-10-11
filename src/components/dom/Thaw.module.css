@@ -231,10 +231,16 @@
    scrubbed position and leaves the strand lit behind it. Nothing here
    animates a blur or a shadow: the glow is drawn once and only moved. */
 
+/* Inset at both ends: the first station sits at the very start of the
+   chapter (progress 0), so its marker would otherwise centre its label on
+   the column's edge and hang under the Motion button in the gutter. The
+   strand, pulse and markers all position along the track, so they move
+   together. */
 .chapter[data-layout='pinned'] .timeline {
   display: block;
   grid-column: 1;
   grid-row: 2;
+  padding-inline: var(--s-6);
   padding-bottom: var(--s-4);
   will-change: opacity;
 }

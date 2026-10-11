@@ -138,7 +138,7 @@ export const identity = {
     'Fullstack Engineer',
     'Web3 Developer',
     'AI Engineer',
-    'Finance Enthusiast',
+    'Quant Developer',
     'AWS Architect',
     // One word for the swimming and the taekwondo: subtle, and true of both.
     'Athlete',

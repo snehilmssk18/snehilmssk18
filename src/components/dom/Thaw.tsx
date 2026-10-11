@@ -34,8 +34,9 @@ const LIST = '(max-width: 899px)';
 
 const formatCount = (v: number) => String(Math.round(v));
 
-/** The held chapter's rest points: its ends and the stations between. */
-const STOPS = [0, ...STATION_CENTRES, 1];
+/** The held chapter's rest points: the stations only (the chapter opens on
+    the first; leaving past the last takes scrolling on out of it). */
+const STOPS = [...STATION_CENTRES];
 const nearestStop = (p: number) => STOPS.reduce((a, c) => (Math.abs(p - c) < Math.abs(p - a) ? c : a));
 /* Settle once the reader's input has paused this long (the coast's end is
    already known, so there is no need to wait for it). */
@@ -287,10 +288,16 @@ export function Thaw() {
           /* Hidden up front, explicitly: a staggered fromTo inside a
              timeline only renders its first element's start immediately,
              and the other stations' text sat on top of the first. */
-          gsap.set(parts, { opacity: 0, y: rise });
-          gsap.set(rules, { scaleX: 0 });
-          tl.to(parts, { opacity: 1, y: 0, duration: 0.07, stagger: 0.01, ease: 'power2.out' }, c - 0.12);
-          tl.to(rules, { scaleX: 1, duration: 0.08, stagger: 0.012, ease: 'power2.inOut' }, c - 0.09);
+          // The first station is already there as the chapter arrives.
+          if (i === 0) {
+            gsap.set(parts, { opacity: 1, y: 0 });
+            gsap.set(rules, { scaleX: 1 });
+          } else {
+            gsap.set(parts, { opacity: 0, y: rise });
+            gsap.set(rules, { scaleX: 0 });
+            tl.to(parts, { opacity: 1, y: 0, duration: 0.07, stagger: 0.01, ease: 'power2.out' }, c - 0.12);
+            tl.to(rules, { scaleX: 1, duration: 0.08, stagger: 0.012, ease: 'power2.inOut' }, c - 0.09);
+          }
           // Held a little past the station before fading, so the longer
           // travel between stations doesn't leave the column empty for long.
           tl.to(parts, { opacity: 0, y: sink, duration: 0.05, stagger: 0.006, ease: 'power1.in' }, c + 0.09);
