@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { Suspense, useEffect } from 'react';
 import { gsap } from '@/lib/gsap';
 import { scrollState } from '@/lib/scrollState';
+import { archiveState } from '@/lib/archiveState';
 
 import { ParticleField } from './ParticleField';
 import { Atmosphere } from './Atmosphere';
@@ -32,15 +33,18 @@ import styles from './Scene.module.css';
    full resolution with bloom: two full-screen WebGL passes per frame, which
    showed up as dropped frames (and a laggy cursor) on the stage. Pause the
    loop while it is hidden; resume the moment the stage starts to leave. The
-   watcher runs on GSAP's ticker, which keeps going while R3F's loop is off. */
+   watcher runs on GSAP's ticker, which keeps going while R3F's loop is off.
+   An open dossier covers it too: once its fog has settled the frozen frame
+   is indistinguishable under a 40 px blur, and the blur stops re-filtering a
+   live WebGL frame every frame. */
 const HIDDEN_AT = 0.995;
 
-function PauseUnderStage() {
+function PauseWhenCovered() {
   const setFrameloop = useThree((s) => s.setFrameloop);
   useEffect(() => {
     let paused = false;
     const check = () => {
-      const covered = scrollState.stage >= HIDDEN_AT;
+      const covered = scrollState.stage >= HIDDEN_AT || archiveState.covered;
       if (covered === paused) return;
       paused = covered;
       setFrameloop(covered ? 'never' : 'always');
@@ -75,7 +79,7 @@ export function Scene() {
           gl.toneMappingExposure = 1.05;
         }}
       >
-        <PauseUnderStage />
+        <PauseWhenCovered />
         <Suspense fallback={null}>
           {/* Only a loaded .glb core responds to these — every material
               written in this project is a ShaderMaterial and ignores lights. */}

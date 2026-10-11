@@ -1,0 +1,360 @@
+/* ============================================================================
+   DOSSIER
+
+   A room, not a card. The veil fogs the whole page with a heavy blur that
+   clears towards the centre, where the clicked crystal glows through from
+   behind; the header, diagram and reading band stand directly in the fog.
+   No panel, no border.
+   ========================================================================= */
+
+.root {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-dossier);
+}
+
+/* Focused programmatically on open so keys reach the walkthrough; the room
+   itself needs no ring. */
+.root:focus { outline: none; }
+
+.veil {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(
+    ellipse 62% 58% at 50% 50%,
+    var(--c-veil-clear),
+    var(--c-veil) 64%,
+    var(--c-veil-deep)
+  );
+  backdrop-filter: var(--blur-veil);
+  -webkit-backdrop-filter: var(--blur-veil);
+  will-change: opacity;
+}
+
+/* Header, diagram, band. Desktop fits the room exactly; on phones and very
+   short screens it scrolls inside the fog. */
+.frame {
+  position: relative;
+  height: 100%;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  justify-items: center;
+  row-gap: var(--s-4);
+  padding: var(--s-5) var(--gutter) var(--s-4);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  will-change: transform, opacity;
+}
+
+.frame > * { width: min(100%, 1360px); }
+
+/* --- Head ---------------------------------------------------------------- */
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--s-4);
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+}
+
+.title {
+  font-size: var(--t-h3);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-tight);
+  font-weight: 600;
+  color: var(--c-ink);
+  text-wrap: balance;
+  will-change: transform, opacity;
+}
+
+.sub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-1);
+  will-change: transform, opacity;
+}
+
+.codename { color: var(--c-accent-2); }
+
+.tail {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.dot {
+  width: 3px;
+  height: 3px;
+  border-radius: var(--r-full);
+  background: var(--c-text-ghost);
+}
+
+.close {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-2);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-full);
+  background: var(--c-glass-hi);
+  font-size: var(--t-sm);
+  color: var(--c-text-dim);
+  white-space: nowrap;
+  cursor: pointer;
+  will-change: transform, opacity;
+  transition: color var(--d-fast) var(--e-out),
+              border-color var(--d-fast) var(--e-out),
+              background-color var(--d-fast) var(--e-out);
+}
+
+.close:hover {
+  color: var(--c-ink);
+  border-color: var(--c-accent);
+  background: var(--c-fog-hi);
+}
+
+.key {
+  padding: 0 var(--s-opt);
+  border: 1px solid var(--c-line);
+  border-radius: var(--s-opt);
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  letter-spacing: 0.06em;
+  color: var(--c-text-faint);
+}
+
+.closeIcon {
+  width: var(--s-3);
+  height: var(--s-3);
+  padding: var(--s-opt);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+}
+
+/* --- Diagram ------------------------------------------------------------- */
+
+/* Across: the SVG fills this cell and letterboxes inside it. The floor keeps
+   it readable on a short screen, where the room scrolls instead. */
+.diagramAcross {
+  position: relative;
+  min-height: 22rem;
+}
+
+.diagramDown {
+  position: relative;
+}
+
+/* --- Reading band ---------------------------------------------------------- */
+
+.band {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.3fr) minmax(0, 1fr);
+  gap: var(--s-5);
+  padding-top: var(--s-3);
+}
+
+/* A hairline that fades out at both ends: a full-width rule would read as
+   the edge of a panel, and there is no panel. */
+.band::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--c-line-strong) 18%, var(--c-line-strong) 82%, transparent);
+}
+
+.intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-3);
+  will-change: transform, opacity;
+}
+
+.blurb {
+  max-width: 62ch;
+  font-size: var(--t-sm);
+  line-height: var(--lh-body);
+  color: var(--c-text-dim);
+  text-wrap: pretty;
+  will-change: transform, opacity;
+}
+
+.notes {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-2);
+  will-change: transform, opacity;
+}
+
+.note {
+  position: relative;
+  padding-left: var(--s-3);
+  font-size: var(--t-sm);
+  line-height: var(--lh-body);
+  color: var(--c-text-dim);
+  text-wrap: pretty;
+}
+
+.note::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0.8em;
+  width: var(--s-2);
+  height: 1px;
+  background: var(--c-accent-2);
+}
+
+.meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  will-change: transform, opacity;
+}
+
+.stack,
+.legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-1);
+}
+
+.chip {
+  padding: var(--s-opt) var(--s-1);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: var(--t-mono);
+  letter-spacing: 0.06em;
+  color: var(--c-ink-3);
+}
+
+.legend { gap: var(--s-1) var(--s-2); }
+
+.simNote {
+  text-transform: none;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.legendItem {
+  display: flex;
+  align-items: center;
+  gap: var(--s-1);
+}
+
+.legendSwatch {
+  width: 3px;
+  height: var(--s-2);
+  border-radius: 1px;
+  background: var(--c-accent);
+}
+
+.legendItem[data-kind='source'] .legendSwatch { background: var(--c-ink-2); }
+.legendItem[data-kind='core'] .legendSwatch { background: var(--c-accent); }
+.legendItem[data-kind='model'] .legendSwatch { background: var(--c-accent-2); }
+.legendItem[data-kind='store'] .legendSwatch { background: var(--c-accent-3); }
+.legendItem[data-kind='sink'] .legendSwatch { background: var(--c-ink); }
+
+/* --- Walkthrough panel ----------------------------------------------------- */
+
+.walk {
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-1);
+  max-width: 62ch;
+  will-change: transform, opacity;
+}
+
+.stepNo { color: var(--c-accent-2); }
+
+.caption {
+  /* Room for the longest caption (five lines), held for every step: a
+     band that grew and shrank with each caption resized the diagram above
+     it on every step. */
+  min-height: calc(5 * var(--lh-snug) * var(--t-lead));
+  margin-bottom: var(--s-2);
+  font-size: var(--t-lead);
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-snug);
+  color: var(--c-ink);
+  text-wrap: pretty;
+  animation: caption-in var(--d-slow) var(--e-out) both;
+}
+
+@keyframes caption-in {
+  from { opacity: 0; transform: translateY(var(--s-1)); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(:root:not([data-motion='full'])) .caption { animation-name: caption-fade; }
+}
+:global(:root[data-motion='reduced']) .caption { animation-name: caption-fade; }
+
+@keyframes caption-fade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* --- Narrower and shorter screens ----------------------------------------- */
+
+/* Notes move under the blurb; the stack and legend take a row of their own. */
+@media (max-width: 1180px) {
+  .band { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .meta { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: space-between; }
+}
+
+@media (max-width: 899px) {
+  .frame {
+    grid-template-rows: auto auto auto;
+    row-gap: var(--s-4);
+    padding: var(--s-3) var(--s-2) var(--s-5);
+  }
+
+  .head { gap: var(--s-2); }
+  .key { display: none; }
+
+  .band { grid-template-columns: 1fr; gap: var(--s-3); }
+  .meta { flex-direction: column; }
+
+  /* The walkthrough's caption and player ride the bottom of the screen. */
+  .walk {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    max-width: none;
+    padding: var(--s-2) var(--s-2) calc(var(--s-3) + env(safe-area-inset-bottom));
+    background: var(--c-frost-card);
+    border-top: 1px solid var(--c-line-strong);
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .caption {
+    min-height: 0;
+    margin-bottom: var(--s-1);
+    font-size: var(--t-body);
+  }
+
+  /* Room to scroll the last nodes clear of the panel. */
+  .root[data-walking] .frame { padding-bottom: 40svh; }
+}

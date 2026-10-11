@@ -41,6 +41,16 @@
   --c-glass:       rgb(244 246 249 / 0.48);
   --c-glass-hi:    rgb(248 250 252 / 0.72);
   --blur-glass:    blur(20px) saturate(120%);
+  /* The dossier's fog: heavier than glass, cleared towards the centre so the
+     crystal behind it reads as a cold glow under the diagram. */
+  --c-veil-clear:  rgb(221 225 231 / 0.56);
+  --c-veil:        rgb(221 225 231 / 0.76);
+  --c-veil-deep:   rgb(214 219 226 / 0.92);
+  --blur-veil:     blur(40px) saturate(115%);
+  /* Frost that carries reading text over the diagram: opaque. A backdrop
+     blur is not guaranteed inside an animated layer, and any see-through
+     let the diagram's labels ghost through the card's text. */
+  --c-frost-card:  #f5f7fa;
 
   /* --- Elevation: offset, soft, tinted from the slate --------------- */
   --shadow-accent: 0 0 0 1px rgb(28 90 128 / 0.22),

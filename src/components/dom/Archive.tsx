@@ -5,6 +5,7 @@ import { gsap, useGSAP, ScrollTrigger } from '@/lib/gsap';
 import { Chapter } from './Chapter';
 import { projects, chapters } from '@/config/content';
 import { archiveState, dossier } from '@/lib/archiveState';
+import { preloadDossier } from './dossier/DossierHost';
 import { smoothstep } from '@/lib/scrollState';
 import styles from './Archive.module.css';
 
@@ -142,6 +143,7 @@ export function Archive() {
             type="button"
             className={compact ? styles.card : styles.slot}
             onPointerEnter={(e) => {
+              preloadDossier();
               archiveState.hovered = i;
               archiveState.pointer.x = e.clientX;
               archiveState.pointer.y = e.clientY;
@@ -154,6 +156,7 @@ export function Archive() {
               if (archiveState.hovered === i) archiveState.hovered = -1;
             }}
             onFocus={() => {
+              preloadDossier();
               archiveState.hovered = i;
             }}
             onBlur={() => {

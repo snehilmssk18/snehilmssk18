@@ -189,6 +189,14 @@ export function SmoothScroll({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/* Holds the page still while something owns the screen (the dossier).
+   `overflow: hidden` alone does not: Lenis still turns wheel input into
+   scroll under it. */
+export function setScrollLocked(locked: boolean) {
+  if (locked) lenisInstance?.stop();
+  else lenisInstance?.start();
+}
+
 /* Imperative scroll-to for the nav and the chapter rail.
    Routed through Lenis so the easing matches every other scroll in the
    app; falls back to native behaviour when Lenis is disabled. */

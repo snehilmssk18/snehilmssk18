@@ -35,6 +35,9 @@ export const archiveState = {
       in world space and a radius for the core, written by the gallery every
       frame; `valid` only while that crystal is really drawn. */
   sink: { x: 0, y: 0, z: 0, r: 0.4, valid: false },
+  /** True once an open dossier's fog has fully settled over the page: the
+      background canvas stops rendering until the dossier starts to close. */
+  covered: false,
 };
 
 /* --- Dossier store ------------------------------------------------------ */

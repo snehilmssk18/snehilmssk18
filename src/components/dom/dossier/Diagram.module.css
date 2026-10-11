@@ -1,0 +1,220 @@
+/* ============================================================================
+   DIAGRAM
+
+   Sizes are in view units: across, the diagram is scaled to fit the room the
+   dossier leaves it (about 1:1 on a laptop); down, the view is 360 units
+   wide and drawn about 1:1 on a phone.
+   ========================================================================= */
+
+/* Across: fills its cell and letterboxes inside it. */
+.across {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  /* The walkthrough zooms in: what leaves the cell is clipped (and
+     feathered, below), never drawn over the header or the band. */
+  overflow: hidden;
+}
+
+/* Down: as tall as it needs; the dossier scrolls. */
+.down {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.laneLabel {
+  fill: var(--c-text-faint);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: var(--ls-mono);
+  text-transform: uppercase;
+}
+
+.laneRule {
+  stroke: var(--c-line-strong);
+  stroke-width: 1;
+  stroke-dasharray: 2 8;
+}
+
+/* --- Edges --------------------------------------------------------------- */
+
+.edge { transition: opacity var(--d-base) var(--e-out); }
+
+.edgeBase {
+  fill: none;
+  stroke: url(#dossier-edge);
+  stroke-width: 1.5;
+  opacity: 0.8;
+}
+
+.edge[data-feedback] .edgeBase {
+  stroke: var(--c-accent-3);
+  stroke-dasharray: 5 6;
+  opacity: 0.75;
+}
+
+/* Wide and invisible: what the pointer actually hits. */
+.edgeHit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 16;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.edgeLabel {
+  fill: var(--c-text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--c-fog-hi);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+
+/* Packet beads (built by usePackets): solid slate, lit from above. */
+.beads { pointer-events: none; }
+.beads :global(.body) { fill: var(--c-ink-3); }
+.beads :global(.glint) { fill: var(--c-fog-hi); opacity: 0.9; }
+.edge[data-feedback] .beads :global(.body) { fill: var(--c-accent-3); }
+
+/* --- Nodes --------------------------------------------------------------- */
+
+.node {
+  cursor: pointer;
+  outline: none;
+  transition: opacity var(--d-base) var(--e-out);
+}
+
+.nodeBox {
+  fill: var(--c-fog-hi);
+  stroke: var(--c-line-strong);
+  stroke-width: 1;
+  transition: stroke var(--d-fast) var(--e-out), fill var(--d-fast) var(--e-out);
+}
+
+.nodeLabel {
+  fill: var(--c-ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  pointer-events: none;
+}
+
+.nodeSub {
+  fill: var(--c-text-faint);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  pointer-events: none;
+}
+
+/* Kind is carried on the group and read by the accent bar: one attribute
+   drives both the diagram and the legend. */
+.nodeAccent {
+  fill: var(--c-accent);
+  transform-box: fill-box;
+  transform-origin: left center;
+  transition: transform var(--d-base) var(--e-out);
+}
+
+.node[data-kind='source'] .nodeAccent { fill: var(--c-ink-2); }
+.node[data-kind='core'] .nodeAccent { fill: var(--c-accent); }
+.node[data-kind='model'] .nodeAccent { fill: var(--c-accent-2); }
+.node[data-kind='store'] .nodeAccent { fill: var(--c-accent-3); }
+.node[data-kind='sink'] .nodeAccent { fill: var(--c-ink); }
+
+.node[data-kind='store'] .nodeBox { stroke-dasharray: 4 5; }
+
+.nodePulse {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 1.75;
+  pointer-events: none;
+}
+
+.live { pointer-events: none; }
+
+/* The node in hand: brighter slab, glacial-ink edge, the kind bar widens. */
+.node:hover .nodeBox,
+.node[data-trace='self'] .nodeBox,
+.node[data-pinned] .nodeBox {
+  fill: var(--c-glass-hi);
+  stroke: var(--c-accent);
+}
+
+.node:hover .nodeAccent,
+.node[data-trace='self'] .nodeAccent,
+.node[data-pinned] .nodeAccent { transform: scaleX(2); }
+
+.node:focus-visible .nodeBox {
+  stroke: var(--c-accent);
+  stroke-width: 2;
+}
+
+.lane { transition: opacity var(--d-base) var(--e-out); }
+
+/* --- Trace: the hovered node's chain stays, the rest fogs back ------------ */
+
+[data-tracing] .lane { opacity: 0.5; }
+
+[data-tracing] .edge,
+[data-tracing] .node { opacity: 0.18; }
+
+[data-tracing] .edge[data-trace='far'],
+[data-tracing] .node[data-trace='far'] { opacity: 0.62; }
+
+[data-tracing] .edge[data-trace='near'],
+[data-tracing] .node[data-trace='near'],
+[data-tracing] .node[data-trace='self'] { opacity: 1; }
+
+[data-tracing] .edge[data-trace='near'] .edgeBase {
+  stroke: var(--c-accent);
+  stroke-width: 2.25;
+  opacity: 1;
+}
+
+[data-tracing] .edge[data-trace='near'] .beads :global(.body) { fill: var(--c-accent); }
+
+/* --- Walkthrough ------------------------------------------------------------ */
+
+/* While the view zooms, its edges feather out instead of cutting off. */
+.across[data-walking] {
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to bottom, transparent, #000 5%, #000 95%, transparent),
+    linear-gradient(to right, transparent, #000 4%, #000 96%, transparent);
+  mask-composite: intersect;
+}
+
+.tags { pointer-events: none; }
+
+.tagRing {
+  fill: none;
+  stroke: var(--c-accent);
+  stroke-width: 1.25;
+  opacity: 0.55;
+}
+
+.tagBody { fill: var(--c-accent); }
+.tagGlint { fill: var(--c-fog-hi); }
+
+.tagLabel {
+  fill: var(--c-ink);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: var(--c-fog-hi);
+  stroke-width: 5px;
+  stroke-linejoin: round;
+}
