@@ -142,12 +142,7 @@ export function Hero() {
 
       {/* The motto stands aside, under the sphere at its lower right. */}
       <div className={`${styles.motto} ${styles.parallax}`}>
-        <GlitchText
-          className={styles.tagline}
-          from={identity.motto.from}
-          to={identity.motto.to}
-          delay={MOTTO_TURN}
-        />
+        <GlitchText className={styles.tagline} lines={identity.motto} delay={MOTTO_TURN} />
       </div>
 
       <button className={styles.hint} onClick={() => scrollTo(`#${chapters[1].id}`)}>

@@ -6,6 +6,12 @@
 
 .ghost {
   visibility: hidden;
+  display: grid;
+}
+
+/* Every line in one cell: the box fits whichever is largest. */
+.ghost > span {
+  grid-area: 1 / 1;
 }
 
 .live {

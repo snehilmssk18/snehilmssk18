@@ -7,42 +7,39 @@ import styles from './GlitchText.module.css';
 /* ============================================================================
    GLITCH TEXT
 
-   A line that opens as `from` and corrupts into `to`, one word at a time.
-   Words are aligned by position, so words the two lines share hold still and
+   A line that opens as the first of `lines` and corrupts into each of the
+   next in turn, one word at a time (owner's call: the motto reads as a
+   sentence in three beats, "Why be…", "when one can be", "Master of…").
+   Words are aligned by position, so words two lines share hold still and
    only the ones that differ glitch: each scrambles through signal glyphs
    while two sliced, offset copies of the incoming word tear across it.
-   Hovering replays it (back to `from`, then forward again).
+   Hovering replays the whole sequence.
 
-   Layout never moves: an invisible copy of `to` reserves the final size, and
-   the live words sit over it. The server renders `to`, so reduced motion and
-   no-JS visitors simply read the final line; screen readers always get `to`.
+   Layout never moves: invisible copies of every line, stacked in one cell,
+   reserve the largest size, and the live words sit over them. The server
+   renders the last line, so reduced motion and no-JS visitors simply read
+   where it lands; screen readers get the whole sentence.
    ========================================================================= */
 
 const GLYPHS = '!<>-_\\/[]{}=+*^?#01';
 const WORD_SECONDS = 0.55;
-
-type Slot = { from: string; to: string };
-
-function align(from: string, to: string): Slot[] {
-  const a = from.split(' ');
-  const b = to.split(' ');
-  return Array.from({ length: Math.max(a.length, b.length) }, (_, i) => ({
-    from: a[i] ?? '',
-    to: b[i] ?? '',
-  }));
-}
+/** Seconds each line between the first and the last stays readable. */
+const HOLD = 1.5;
 
 type Props = {
-  from: string;
-  to: string;
+  /** The beats, first to last (at least two). */
+  lines: readonly string[];
   /** Seconds after mount before the first transition. */
   delay: number;
   className?: string;
 };
 
-export function GlitchText({ from, to, delay, className }: Props) {
+export function GlitchText({ lines, delay, className }: Props) {
   const root = useRef<HTMLParagraphElement>(null);
-  const slots = align(from, to);
+  const split = lines.map((l) => l.split(' '));
+  const count = Math.max(...split.map((w) => w.length));
+  const word = (line: number, i: number) => split[line][i] ?? '';
+  const last = lines.length - 1;
 
   useGSAP(
     () => {
@@ -50,17 +47,17 @@ export function GlitchText({ from, to, delay, className }: Props) {
       const mm = gsap.matchMedia();
 
       mm.add('(prefers-reduced-motion: no-preference)', () => {
-        words.forEach((el, i) => (el.textContent = slots[i].from));
+        words.forEach((el, i) => (el.textContent = word(0, i)));
 
-        /* One word after another, skipping the words both lines share. */
-        const run = (key: 'from' | 'to', stagger: number) => {
+        /* One word after another, from line a to line b, skipping the words
+           both share. */
+        const step = (a: number, b: number, stagger: number) => {
           const tl = gsap.timeline();
           let k = 0;
-          slots.forEach((slot, i) => {
-            const target = slot[key];
-            const other = key === 'to' ? slot.from : slot.to;
+          words.forEach((el, i) => {
+            const target = word(b, i);
+            const other = word(a, i);
             if (target === other) return;
-            const el = words[i];
             const at = k++ * stagger;
             tl.call(
               () => {
@@ -84,11 +81,18 @@ export function GlitchText({ from, to, delay, className }: Props) {
           return tl;
         };
 
-        let current = gsap.timeline({ delay }).add(run('to', 0.2));
+        /* Every beat in turn, holding each middle one long enough to read. */
+        const sequence = (stagger: number) => {
+          const tl = gsap.timeline();
+          for (let n = 1; n <= last; n++) tl.add(step(n - 1, n, stagger), n === 1 ? 0 : `+=${HOLD}`);
+          return tl;
+        };
+
+        let current = gsap.timeline({ delay }).add(sequence(0.12));
 
         const replay = () => {
           if (current.isActive()) return;
-          current = gsap.timeline().add(run('from', 0.08)).add(run('to', 0.16), '+=0.45');
+          current = gsap.timeline().add(step(last, 0, 0.05)).add(sequence(0.1), `+=${HOLD}`);
         };
         const el = root.current;
         el?.addEventListener('pointerenter', replay);
@@ -97,7 +101,7 @@ export function GlitchText({ from, to, delay, className }: Props) {
           el?.removeEventListener('pointerenter', replay);
           current.kill();
           words.forEach((w, i) => {
-            w.textContent = slots[i].to;
+            w.textContent = word(last, i);
             w.classList.remove(styles.glitching);
           });
         };
@@ -110,14 +114,16 @@ export function GlitchText({ from, to, delay, className }: Props) {
 
   return (
     <p ref={root} className={`${styles.root} ${className ?? ''}`}>
-      <span className="u-sr">{to}</span>
+      <span className="u-sr">{lines.join(' ')}</span>
       <span className={styles.ghost} aria-hidden="true">
-        {to}
+        {lines.map((l, n) => (
+          <span key={n}>{l}</span>
+        ))}
       </span>
       <span className={styles.live} aria-hidden="true">
-        {slots.map((slot, i) => (
+        {Array.from({ length: count }, (_, i) => (
           <Fragment key={i}>
-            <span className={styles.word}>{slot.to}</span>{' '}
+            <span className={styles.word}>{word(last, i)}</span>{' '}
           </Fragment>
         ))}
       </span>

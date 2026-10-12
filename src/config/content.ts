@@ -135,13 +135,14 @@ export const identity = {
     'Quant Developer',
     'AWS Architect',
   ],
-  /* Hero subheading. Shown as `from`, then glitches word by word into `to`.
-     Words are aligned by position: equal words ("of all trades,") hold still,
-     only the ones that differ glitch. */
-  motto: {
-    from: 'Jack of all trades, master of none.',
-    to: 'Master of all trades, grandmaster at some, enlightened at one.',
-  },
+  /* Hero motto: one sentence in three beats, each glitching word by word
+     into the next (owner's call). Words are aligned by position: equal words
+     hold still, only the ones that differ glitch. */
+  motto: [
+    'Why be a jack of all trades, master of none,',
+    'when one can be',
+    'Master of all trades, grandmaster at some, enlightened at one.',
+  ],
   /* What the owner works on these days, worded for engineering hiring
      managers. The hero sphere becomes each one's bead sculpture in turn
      (gpgpu/heroGlyphs.ts); `glyph` picks which. Keep every line true. */
