@@ -6,10 +6,13 @@
 }
 
 .heading {
-  font-size: var(--t-sm);
+  /* Informal, handwritten (owner's call): a note in the margin, not a label.
+     Caveat runs small for its size, so it is set at the lead size. */
+  font-family: var(--font-hand);
+  font-size: var(--t-lead);
   font-weight: 500;
-  letter-spacing: 0.02em;
-  color: var(--c-text-faint);
+  line-height: 1;
+  color: var(--c-text-dim);
   will-change: transform, opacity;
 }
 

@@ -95,6 +95,8 @@
                Roboto, 'Helvetica Neue', Arial, sans-serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, 'SF Mono',
                Menlo, Consolas, 'Liberation Mono', monospace;
+  /* Handwritten, for the hero's "These days" label only (owner's call). */
+  --font-hand: var(--font-caveat), 'Bradley Hand', cursive;
 
   /* Fluid scale — 320px → 1600px viewport */
   --t-mono:    clamp(0.6875rem, 0.66rem + 0.14vw, 0.75rem);

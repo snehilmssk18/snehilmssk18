@@ -36,7 +36,9 @@ disagree with this project, **this file and the established codebase win**:
 - **Type is Sora (sans) + JetBrains Mono (data only)**, self-hosted with
   `next/font/google` in `layout.tsx` and exposed through `--font-sans` /
   `--font-mono`. Owner's call (Oct 2026), replacing the earlier system stack:
-  "techy and soft". Don't add other faces.
+  "techy and soft". Don't add other faces. One exception, also the owner's
+  call: Caveat (`--font-hand`) for the hero's handwritten "These days"
+  label, and nothing else.
 - **The world is a pale, lit fog chamber (owner's call, Oct 2026)**: igloo.inc's
   aura mixed with the crystal archive. Slate ink on fog, bead-built solids, frosted
   ice glass. Not dark mode. Frost panels are a deliberate material, not decoration.

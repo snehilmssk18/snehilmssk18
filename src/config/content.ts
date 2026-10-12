@@ -148,7 +148,7 @@ export const identity = {
      managers. The hero sphere becomes each one's bead sculpture in turn
      (gpgpu/heroGlyphs.ts); `glyph` picks which. Keep every line true. */
   now: {
-    heading: 'Since 2021',
+    heading: 'These days',
     items: [
       { label: 'Reading quant papers', glyph: 'papers' },
       { label: 'Building agentic workflows', glyph: 'workflows' },

@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Sora, JetBrains_Mono } from 'next/font/google';
+import { Sora, JetBrains_Mono, Caveat } from 'next/font/google';
 import { meta, identity } from '@/config/content';
 import { MOTION_BOOT } from '@/lib/motionPref';
 import './globals.css';
@@ -10,6 +10,9 @@ import './globals.css';
    fallbacks so the swap doesn't reflow the page. */
 const sans = Sora({ subsets: ['latin'], variable: '--font-sora', display: 'swap' });
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains', display: 'swap' });
+/* One informal, handwritten touch: the hero's "These days" label only
+   (owner's call). Not for anything else. */
+const hand = Caveat({ subsets: ['latin'], weight: ['500'], variable: '--font-caveat', display: 'swap' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(meta.url),
@@ -39,7 +42,7 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     // suppressHydrationWarning: the boot script sets data-motion before React hydrates.
-    <html lang="en" className={`${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${sans.variable} ${mono.variable} ${hand.variable}`} suppressHydrationWarning>
       <head>
         {/* Must run before any app code: see lib/motionPref.ts. */}
         <script dangerouslySetInnerHTML={{ __html: MOTION_BOOT }} />
