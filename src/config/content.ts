@@ -134,8 +134,6 @@ export const identity = {
     'AI Engineer',
     'Quant Developer',
     'AWS Architect',
-    // One word for the swimming and the taekwondo: subtle, and true of both.
-    'Athlete',
   ],
   /* Hero subheading. Shown as `from`, then glitches word by word into `to`.
      Words are aligned by position: equal words ("of all trades,") hold still,
