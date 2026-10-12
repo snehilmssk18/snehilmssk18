@@ -50,6 +50,7 @@ uniform float uSinkR;      // its core's radius
 uniform float uSinkW;      // how much the field is pouring into it
 uniform float uPour;       // 0..1, how far the stream has flowed into it
 uniform float uTake;       // 1 leaving Projects: the sink is let go bead by bead
+uniform float uRegather;   // 1: every bead jumps to its target; 2: it stops there
 uniform float uBook;       // the order book's clock (integrated: it quickens)
 
 uniform float uStiffness;
@@ -238,6 +239,14 @@ void main() {
   if (holding < 0.5 || !sinkReached(uv)) absorbed = 0.0;
   else if (length(pos - uSink) < uSinkR) absorbed = 1.0;
   if (absorbed > 0.5) vel = (uSink - pos) / max(uDelta, 1e-4);
+
+  /* Back up out of Projects: the field regathers in one step instead of
+     finding its way back from an engine below the screen. One frame lands
+     every bead on its target, the next stops it there. */
+  if (uRegather > 0.5) {
+    vel = uRegather < 1.5 ? (target - pos) / max(uDelta, 1e-4) : vec3(0.0);
+    absorbed = 0.0;
+  }
 
   // One NaN bead is enough to black out a block of the screen: bloom's
   // mip chain spreads it across the coarsest levels. Recover, don't carry it.

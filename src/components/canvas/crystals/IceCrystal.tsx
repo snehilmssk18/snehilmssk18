@@ -275,11 +275,35 @@ function reducedMotion() {
   return typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 }
 
+/* How many times each envelope triangle is split in four for the hover
+   mesh. The exported envelope (~12k triangles, edges ~0.057) read as too
+   wide a mesh with big gaps (owner's call: "more meshy"); one split halves
+   the spacing. The faces are flat, so every split triangle still lies on
+   the same surface and the mesh keeps registering with the render. */
+const MESH_SPLITS = 1;
+
 /** Non-indexed envelope with per-face normals and barycentrics. */
 function envelopeGeometry(meta: Meta) {
   const { positions: p, indices: idx } = meta.envelope;
-  const tris = idx.length / 3;
-  const pos = new Float32Array(tris * 9);
+  // Split each triangle into four by its edge midpoints, MESH_SPLITS times.
+  let corners: number[] = [];
+  for (let t = 0; t < idx.length; t++) corners.push(p[idx[t] * 3], p[idx[t] * 3 + 1], p[idx[t] * 3 + 2]);
+  for (let s = 0; s < MESH_SPLITS; s++) {
+    const next: number[] = [];
+    for (let t = 0; t < corners.length; t += 9) {
+      const A = corners.slice(t, t + 3);
+      const B = corners.slice(t + 3, t + 6);
+      const C = corners.slice(t + 6, t + 9);
+      const mid = (u: number[], v: number[]) => [(u[0] + v[0]) / 2, (u[1] + v[1]) / 2, (u[2] + v[2]) / 2];
+      const ab = mid(A, B);
+      const bc = mid(B, C);
+      const ca = mid(C, A);
+      next.push(...A, ...ab, ...ca, ...ab, ...B, ...bc, ...ca, ...bc, ...C, ...ab, ...bc, ...ca);
+    }
+    corners = next;
+  }
+  const tris = corners.length / 9;
+  const pos = new Float32Array(corners);
   const nor = new Float32Array(tris * 9);
   const bar = new Float32Array(tris * 9);
   const a = new THREE.Vector3();
@@ -287,15 +311,14 @@ function envelopeGeometry(meta: Meta) {
   const c = new THREE.Vector3();
   const n = new THREE.Vector3();
   for (let t = 0; t < tris; t++) {
-    a.fromArray(p, idx[t * 3] * 3);
-    b.fromArray(p, idx[t * 3 + 1] * 3);
-    c.fromArray(p, idx[t * 3 + 2] * 3);
+    a.fromArray(pos, t * 9);
+    b.fromArray(pos, t * 9 + 3);
+    c.fromArray(pos, t * 9 + 6);
     n.subVectors(c, b).cross(a.clone().sub(b)).normalize();
-    [a, b, c].forEach((v, k) => {
-      v.toArray(pos, t * 9 + k * 3);
+    for (let k = 0; k < 3; k++) {
       n.toArray(nor, t * 9 + k * 3);
       bar[t * 9 + k * 3 + k] = 1;
-    });
+    }
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));

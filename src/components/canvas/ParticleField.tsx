@@ -111,6 +111,14 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
   // The pour into the first crystal: armed by scroll, then played by time.
   const pourRef = useRef(0);
   const pourArmed = useRef(false);
+  /* Coming back up out of Projects the field regathers at once (see the
+     pour): 1 teleports every bead to its formation, 2 stops it there; the
+     clock fades the field back in by density. */
+  const regatherStep = useRef(0);
+  const regatherClock = useRef(1);
+  // Until the crystal is well below the screen again, the regathered field
+  // keeps off the sink, or it landed half on the stream, half on the vault.
+  const returning = useRef(false);
   const scratch = useMemo(
     () => ({
       m4: new THREE.Matrix4(),
@@ -186,6 +194,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       uSinkW: { value: 0 },
       uPour: { value: 0 },
       uTake: { value: 0 },
+      uRegather: { value: 0 },
       uHeroPose: { value: NOW_KINDS.map(() => new THREE.Matrix3()) },
     };
 
@@ -364,13 +373,29 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       engineY = scratch.v.y;
       pourIn = Math.max(smoothstep(-2.2, -1.5, engineY), smoothstep(0.6, 0.9, raw));
     }
+    const wasArmed = pourArmed.current;
     if (index >= 2 || (index === 1 && (engineY > POUR_ARM || raw > 0.85))) pourArmed.current = true;
     else if (index < 1 || engineY < POUR_DISARM) pourArmed.current = false;
+    /* Scrolling back up past the disarm line, the field is let go of the
+       engine at once and stands in its formation again, faded in. Playing
+       the pour back out and letting the absorbed beads find their way back
+       from the engine (by then below the screen) left the Experience
+       sculpture empty for seconds (owner: "I only see them afterwards"). */
+    const regather = wasArmed && !pourArmed.current && pourRef.current > 0;
+    regatherStep.current = regather ? 1 : regatherStep.current === 1 ? 2 : 0;
+    if (regather) {
+      regatherClock.current = 0;
+      returning.current = true;
+    }
+    if (pourArmed.current || engineY < -2.2) returning.current = false;
+    regatherClock.current += dt;
     if (index >= 2 && raw > 0.3) pourRef.current = 1;
     else if (index < 1) pourRef.current = 0;
+    else if (regather) pourRef.current = 0;
     else pourRef.current = Math.min(Math.max(pourRef.current + (pourArmed.current ? dt : -dt) / POUR_SECONDS, 0), 1);
     const flowIn = pourRef.current * pourRef.current;
-    const span = pour && index === 1 ? pourIn : pour && index === 2 ? smoothstep(0.4, 1, raw) : raw;
+    const inward = returning.current ? smoothstep(0.6, 0.9, raw) : pourIn;
+    const span = pour && index === 1 ? inward : pour && index === 2 ? smoothstep(0.4, 1, raw) : raw;
     const mix = span * span * (3 - 2 * span);
 
     // Quick enough that the field keeps up with the station snap, so the
@@ -564,7 +589,8 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       (1 - stageRef.current) *
       (1 - 0.93 * outroRef.current) *
       (1 - 0.9 * gallery) *
-      (portrait ? 0.6 : 1);
+      (portrait ? 0.6 : 1) *
+      smoothstep(0, 0.6, regatherClock.current);
     material.uniforms.uSize.value = lerp(a.size, b.size, mix);
     material.uniforms.uSwell.value = 1 - hero.calm;
     // Per-frame damping; the extra is scaled by dt so it is the same per
@@ -588,6 +614,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     // Enough scatter to sell the reform, not so much that the field
     // sprays across the reading column mid-transition.
     vu.uDispersion.value = dispersionRef.current * 0.30;
+    vu.uRegather.value = regatherStep.current;
     // Drawn shapes hold tighter, so fine strands and edges stay crisp.
     // The career glyphs go further: stiffer, and a narrow arrival spread
     // (uQuick), so one sculpture becomes the next in well under a second.

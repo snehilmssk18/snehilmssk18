@@ -361,7 +361,12 @@ pour itself is not scrubbed (owner's call: past a point it should be sucked in
 on its own): it arms once the ice's top edge is over the bottom of the screen
 (`POUR_ARM`), plays by time (`POUR_SECONDS`, accelerating), and plays back out
 only once the crystal has sunk well below that point (`POUR_DISARM`), so it
-never flickers at the line. The field stays where the stream stood and only its sway stops (the
+never flickers at the line. Scrolling back up past that line the field
+REGATHERS at once (`uRegather`: one frame lands every bead on its target, the
+next stops it, `returning` keeps the slot off the sink, the field fades back
+in by density): playing the pour back out and letting absorbed beads find
+their way back from an engine below the screen left the Experience sculpture
+empty for seconds (owner: "I only see them afterwards"). The field stays where the stream stood and only its sway stops (the
 sink is computed in the field's own space; a turning field swung it off the
 engine). Projects is now the last chapter, so the field stays poured into
 the engine to the end of the page (the beads stay absorbed; the socials stage
