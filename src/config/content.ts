@@ -135,14 +135,17 @@ export const identity = {
     'Quant Developer',
     'AWS Architect',
   ],
-  /* Hero motto: one sentence in three beats, each glitching word by word
-     into the next (owner's call). Words are aligned by position: equal words
-     hold still, only the ones that differ glitch. */
+  /* Hero motto: one sentence in beats, each glitching word by word into the
+     next (owner's call), then a last aside. Words are aligned by position:
+     equal words hold still, only the ones that differ glitch. `mottoRest` is
+     the beat shown where nothing plays (reduced motion, no JS). */
   motto: [
     'Why be a jack of all trades, master of none,',
     'when one can be',
     'Master of all trades, grandmaster at some, enlightened at one.',
+    "It's the era of AI, guys!!!",
   ],
+  mottoRest: 2,
   /* What the owner works on these days, worded for engineering hiring
      managers. The hero sphere becomes each one's bead sculpture in turn
      (gpgpu/heroGlyphs.ts); `glyph` picks which. Keep every line true. */

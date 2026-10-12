@@ -17,29 +17,35 @@ import styles from './GlitchText.module.css';
 
    Layout never moves: invisible copies of every line, stacked in one cell,
    reserve the largest size, and the live words sit over them. The server
-   renders the last line, so reduced motion and no-JS visitors simply read
-   where it lands; screen readers get the whole sentence.
+   renders the `rest` line (the last unless given), so reduced motion and
+   no-JS visitors read that one; screen readers get the whole sentence.
    ========================================================================= */
 
 const GLYPHS = '!<>-_\\/[]{}=+*^?#01';
 const WORD_SECONDS = 0.55;
-/** Seconds each line between the first and the last stays readable. */
+/** Seconds each line between the first and the last stays readable, at
+    least; longer lines hold longer, so the main quote can be read. */
 const HOLD = 1.5;
+const HOLD_PER_WORD = 0.3;
 
 type Props = {
   /** The beats, first to last (at least two). */
   lines: readonly string[];
   /** Seconds after mount before the first transition. */
   delay: number;
+  /** The line shown where nothing plays (reduced motion, no JS). */
+  rest?: number;
   className?: string;
 };
 
-export function GlitchText({ lines, delay, className }: Props) {
+export function GlitchText({ lines, delay, rest, className }: Props) {
   const root = useRef<HTMLParagraphElement>(null);
   const split = lines.map((l) => l.split(' '));
   const count = Math.max(...split.map((w) => w.length));
   const word = (line: number, i: number) => split[line][i] ?? '';
   const last = lines.length - 1;
+  const still = rest ?? last;
+  const hold = (n: number) => Math.max(HOLD, split[n].length * HOLD_PER_WORD);
 
   useGSAP(
     () => {
@@ -84,7 +90,7 @@ export function GlitchText({ lines, delay, className }: Props) {
         /* Every beat in turn, holding each middle one long enough to read. */
         const sequence = (stagger: number) => {
           const tl = gsap.timeline();
-          for (let n = 1; n <= last; n++) tl.add(step(n - 1, n, stagger), n === 1 ? 0 : `+=${HOLD}`);
+          for (let n = 1; n <= last; n++) tl.add(step(n - 1, n, stagger), n === 1 ? 0 : `+=${hold(n - 1)}`);
           return tl;
         };
 
@@ -101,7 +107,7 @@ export function GlitchText({ lines, delay, className }: Props) {
           el?.removeEventListener('pointerenter', replay);
           current.kill();
           words.forEach((w, i) => {
-            w.textContent = word(last, i);
+            w.textContent = word(still, i);
             w.classList.remove(styles.glitching);
           });
         };
@@ -123,7 +129,7 @@ export function GlitchText({ lines, delay, className }: Props) {
       <span className={styles.live} aria-hidden="true">
         {Array.from({ length: count }, (_, i) => (
           <Fragment key={i}>
-            <span className={styles.word}>{word(last, i)}</span>{' '}
+            <span className={styles.word}>{word(still, i)}</span>{' '}
           </Fragment>
         ))}
       </span>
