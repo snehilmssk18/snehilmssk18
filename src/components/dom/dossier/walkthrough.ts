@@ -11,8 +11,8 @@ import type { Trace } from './graph';
 
    - the camera (a transform on the diagram's camera group) frames the
      step's nodes; under reduced motion it cuts through a quick fade instead
-     of gliding (no vestibular pan or zoom); down the page on phones it
-     scrolls the room to the step instead of zooming;
+     of gliding (no vestibular pan or zoom). Desktop only: phones have no
+     walkthrough (owner's call), and pinch-zoom the same camera instead;
    - a tagged bead (accent, ringed, carrying the payload label) travels each
      flow edge; fan-outs travel together;
    - the step holds long enough to read its caption.
@@ -82,7 +82,6 @@ type Handles = {
   /** Pool of tagged beads, the first carries the payload label. */
   tags: SVGGElement[];
   label: SVGTextElement;
-  room: HTMLElement;
   geometry: Geometry;
   reduced: boolean;
   onStep: (index: number) => void;
@@ -91,7 +90,7 @@ type Handles = {
 };
 
 export function buildWalk(steps: WalkStep[], h: Handles) {
-  const { svg, camera, cam, tags, label, room, geometry: g, reduced } = h;
+  const { svg, camera, cam, tags, label, geometry: g, reduced } = h;
   const starts: number[] = [];
   let current = -1;
 
@@ -111,7 +110,6 @@ export function buildWalk(steps: WalkStep[], h: Handles) {
   });
 
   const moveCamera = (to: Camera, at: number, duration: number) => {
-    if (g.vertical) return;
     if (reduced) {
       tl.to(camera, { opacity: 0, duration: 0.18, ease: 'power1.in' }, at)
         .to(cam, { ...to, duration: 0.01, onUpdate: () => applyCamera(camera, cam) }, at + 0.18)
@@ -121,22 +119,12 @@ export function buildWalk(steps: WalkStep[], h: Handles) {
     tl.to(cam, { ...to, duration, ease: 'power3.inOut', onUpdate: () => applyCamera(camera, cam) }, at);
   };
 
-  /* Phones: bring the step's first node into the upper third of the room. */
-  const scrollTo = (step: WalkStep) => {
-    const box = svg.querySelector(`[data-node-id="${step.focus[0]}"] rect`);
-    if (!box) return;
-    const r = box.getBoundingClientRect();
-    const top = r.top - room.getBoundingClientRect().top + room.scrollTop - room.clientHeight * 0.28;
-    room.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' });
-  };
-
   tags.forEach((tag) => gsap.set(tag, { opacity: 0 }));
 
   steps.forEach((step, i) => {
     const t0 = tl.duration();
     starts.push(t0);
 
-    if (g.vertical) tl.call(scrollTo, [step], t0);
     moveCamera(frameFor(step, g), t0, i === 0 ? MOVE * 1.2 : MOVE);
 
     let flowEnd = t0 + FLOW_AT;

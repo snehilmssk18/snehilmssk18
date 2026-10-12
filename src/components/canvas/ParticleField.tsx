@@ -18,6 +18,8 @@ import {
 import { scrollState, damp, smoothstep } from '@/lib/scrollState';
 import { archiveState } from '@/lib/archiveState';
 import { experienceState, chainCoord } from '@/lib/experienceState';
+import { heroState } from '@/lib/heroState';
+import { heroCloud, HERO_POSE, HERO_KIND, NOW_KINDS } from './gpgpu/heroGlyphs';
 import { cssColor } from './Atmosphere';
 
 /* ============================================================================
@@ -61,12 +63,14 @@ const ART = [
   // Parked right and far back, on the same line as 01 and 03, so moving
   // between chapters it never sweeps across a heading or a card.
   { offsetX: 3.4, offsetY: -0.6, offsetZ: -4.2, opacity: 0.06, size: 1.8, yaw: 0.16 }, // 02 projects
-  { offsetX: 2.9, offsetY: 0.0, offsetZ: -1.8, opacity: 0.2, size: 2.0, yaw: 0.1 }, // 03 stack
 ] as const;
 
 /* The Experience chain, by slot kind: 1 stream, 2 pipeline, 3 book,
    4 vault (see experienceState.ts for where each one holds). */
 const CHAIN = [1, 2, 3, 4, 1] as const;
+
+/* The hero: seconds for one "these days" glyph to become the next. */
+const HERO_MORPH = 0.85;
 
 /* The pour into the first crystal (NDC height of its engine): it arms once
    the ice's top edge is over the bottom of the screen, disarms well below
@@ -100,6 +104,10 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
   const outroRef = useRef(0);
   const doorRef = useRef(1);
   const wheelRef = useRef(0);
+  /* The hero glyph on show (-1 the sphere), the one it is becoming, and
+     how far (0..1). Driven by heroState.active, which the hero's DOM line
+     walks on a timer. */
+  const heroRef = useRef({ cur: -1, next: -1, m: 0, clock: 0, calm: 0 });
   // The pour into the first crystal: armed by scroll, then played by time.
   const pourRef = useRef(0);
   const pourArmed = useRef(false);
@@ -150,6 +158,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       pipeline: glyph(pipelineCloud(count)),
       book: glyph(bookCloud(count)),
       vault: glyph(vaultCloud(count)),
+      hero: NOW_KINDS.map((k) => glyph(heroCloud(k, count))),
     };
     const noAttr = cloudToTexture(new Float32Array(count * 4), simSize);
 
@@ -177,6 +186,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       uSinkW: { value: 0 },
       uPour: { value: 0 },
       uTake: { value: 0 },
+      uHeroPose: { value: NOW_KINDS.map(() => new THREE.Matrix3()) },
     };
 
     Object.assign(velocityVar.material.uniforms, {
@@ -249,6 +259,8 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
           uPacketX: { value: 0 },
           uFlow: { value: 0 },
           uPay: { value: 0 },
+          uHeroClock: { value: 0 },
+          uSwell: { value: 1 },
           uSize: { value: 2.6 },
           uTime: { value: 0 },
           uPixelRatio: { value: 1 },
@@ -293,7 +305,7 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     const { compute, targets, glyphs, noAttr } = sim;
     return () => {
       targets.forEach((t) => t.dispose());
-      Object.values(glyphs).forEach((g) => {
+      [glyphs.pipeline, glyphs.book, glyphs.vault, ...glyphs.hero].forEach((g) => {
         g.position.dispose();
         g.attr.dispose();
       });
@@ -389,10 +401,40 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     let slotB = chapterSlot(index + 1);
     let slotC = chapterSlot(index + 1);
     let w = [1 - mix, mix, 0];
+    /* The hero: the sphere until the intro has run, then "these days",
+       one glyph becoming the next. A change waits for the morph under way
+       to land, so at most two hero glyphs are ever in play, and leaving the
+       hero the third slot is the Experience chain's first glyph (at the
+       chapter's start the chain sits on it, so one slot is enough). */
+    const hero = heroRef.current;
+    const heroWant = heroState.intro > 0.5 ? heroState.active : -1;
+    if (hero.m === 0) hero.next = heroWant;
+    if (hero.next !== hero.cur) {
+      hero.m = Math.min(hero.m + dt / HERO_MORPH, 1);
+      if (hero.m >= 1) {
+        hero.cur = hero.next;
+        hero.m = 0;
+      }
+    }
+    const heroSlot = (i: number) =>
+      i < 0 ? plain(0) : { tex: sim.glyphs.hero[i].position, attr: sim.glyphs.hero[i].attr, kind: HERO_KIND + i };
+    /* Glyph to glyph, the beads go straight to the next sculpture (owner's
+       call): the loose springs overshot and sprang back, and fast beads
+       swelled and frosted, so each change read as a magnify and a bounce.
+       While a change runs (and a moment after it lands) the springs are
+       damped past critical and the swell is off. */
+    /* The same between the Experience glyphs (owner's call): the faster
+       morphs (stiffer springs, quick arrival) overshot and swelled there
+       too. A link is changing while the chain is between two plateaus. */
+    const linkChanging = index === 1 && raw < 0.5 && linkRaw > 0.002 && linkRaw < 0.998;
+    const changing = (index === 0 && hero.next !== hero.cur) || linkChanging;
+    hero.calm = damp(hero.calm, changing ? 1 : 0, changing ? 8 : 1.6, dt);
     if (index === 0) {
-      slotB = linked(s1);
-      slotC = linked(s2);
-      w = [1 - mix, mix * (1 - linkMix), mix * linkMix];
+      const hm = hero.m * hero.m * (3 - 2 * hero.m);
+      slotA = heroSlot(hero.cur);
+      slotB = heroSlot(hero.next);
+      slotC = linked(s1);
+      w = [(1 - mix) * (1 - hm), (1 - mix) * hm, mix];
     } else if (index === 1) {
       slotA = linked(s1);
       slotB = linked(s2);
@@ -411,7 +453,9 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     /* How present each glyph is, for its pose, the door and the labels. */
     const presence = (kind: number) =>
       (slotA.kind === kind ? w[0] : 0) + (slotB.kind === kind ? w[1] : 0) + (slotC.kind === kind ? w[2] : 0);
-    const glyphWeight = presence(2) + presence(3) + presence(4);
+    const heroW =
+      (slotA.kind >= HERO_KIND ? w[0] : 0) + (slotB.kind >= HERO_KIND ? w[1] : 0) + (slotC.kind >= HERO_KIND ? w[2] : 0);
+    const glyphWeight = presence(2) + presence(3) + presence(4) + heroW;
     // The stream and the glyphs are drawn shapes: noise must not smear them.
     const sunk = presence(5);
     const drawn = Math.min(glyphWeight + presence(1) + sunk, 1);
@@ -436,6 +480,12 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     pose(u.uPosePipe.value, GLYPH_POSE.pipeline, 0);
     pose(u.uPoseBook.value, GLYPH_POSE.book, 1.7);
     pose(u.uPoseVault.value, GLYPH_POSE.vault, 3.1);
+    NOW_KINDS.forEach((k, i) => {
+      const [yaw, pitch, roll] = HERO_POSE[k];
+      scratch.euler.set(pitch, yaw + Math.sin(time * 0.22 + i * 1.3) * 0.16 * still, roll);
+      scratch.m4.makeRotationFromEuler(scratch.euler);
+      u.uHeroPose.value[i].setFromMatrix4(scratch.m4);
+    });
 
     /* The cursor on a glyph: where it meets the glyph's plane (the field's
        local z = 0, as it last stood), in field space. Each glyph answers it
@@ -454,6 +504,8 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
         u.uHover.value.lerp(scratch.hit, 1 - Math.exp(-dt * 12));
       }
       u.uHoverAmt.value = damp(u.uHoverAmt.value, over * Math.min(glyphWeight, 1), 4, dt);
+      // The cursor on a hero glyph holds it (the DOM line reads this).
+      heroState.glyphHover = over > 0 && heroW > 0.5;
     }
     const hover = u.uHoverAmt.value;
     /* The glyphs' own small motions (sizes churning, pulses, the wheel) are
@@ -472,6 +524,8 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     u.uBook.value += dt * (1 + 1.2 * hover) * live;
     material.uniforms.uFlow.value += dt * (1 + 2.2 * hover) * live;
     material.uniforms.uPay.value += dt * (1 + 2.0 * hover) * live;
+    hero.clock += dt * (1 + 1.2 * hover * heroW) * live;
+    material.uniforms.uHeroClock.value = hero.clock;
     material.uniforms.uPacketX.value = -2.8 + 5.6 * ((time / 3.6) % 1);
 
     /* Blend the art-direction table across the same segment the morph uses,
@@ -484,13 +538,17 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     const artFor = (i: number) => (i === 2 && sinking ? sinkArt : ART[i]);
     const a = artFor(index);
     const b = artFor(index + 1);
-    const artOffsetX = lerp(a.offsetX, b.offsetX, mix);
-    const artOffsetY = lerp(a.offsetY, b.offsetY, mix);
     /* Portrait screens: text spans the full width, so the field moves back
-       into the fog and thins out rather than sitting solid under type. */
+       into the fog and thins out rather than sitting solid under type, and
+       it stands in the middle of the screen (owner's call): the desktop
+       offset to the right of the reading column left it half off a phone. */
     const portrait = viewport.width < viewport.height;
+    const artOffsetX = portrait ? 0 : lerp(a.offsetX, b.offsetX, mix);
+    const artOffsetY = lerp(a.offsetY, b.offsetY, mix);
     const artOffsetZ = lerp(a.offsetZ, b.offsetZ, mix) + (portrait ? -3.2 : 0);
-    const artYaw = lerp(a.yaw, b.yaw, mix);
+    // A hero glyph poses and sways itself: the sphere's wide sway would
+    // turn the book or the gears edge-on.
+    const artYaw = lerp(a.yaw, b.yaw, mix) * (1 - 0.7 * heroW);
 
     // The socials stage is its own room: the field leaves it entirely.
     stageRef.current = damp(stageRef.current, scrollState.stage, 3, dt);
@@ -508,6 +566,11 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
       (1 - 0.9 * gallery) *
       (portrait ? 0.6 : 1);
     material.uniforms.uSize.value = lerp(a.size, b.size, mix);
+    material.uniforms.uSwell.value = 1 - hero.calm;
+    // Per-frame damping; the extra is scaled by dt so it is the same per
+    // second at 60 and 120 Hz. 0.85 a frame at 60 Hz: past critical for the
+    // glyph springs, so they land without overshoot.
+    vu.uDamping.value = 0.93 * Math.pow(0.914, hero.calm * dt * 60);
 
     /* Mid-transition, loosen the springs and raise turbulence. The form has
        to come apart before it can credibly reassemble as something else. */
@@ -531,6 +594,9 @@ export function ParticleField({ simSize, reducedMotion }: Props) {
     const quick = Math.min(glyphWeight, 1);
     vu.uQuick.value = quick;
     vu.uStiffness.value = 4.4 + 2.6 * drawn + 4.0 * quick - dispersionRef.current * 1.9;
+    // Glyph to glyph in the hero the springs are damped past critical (see
+    // hero.calm); stiffer too, so they still arrive promptly.
+    vu.uStiffness.value += 6 * hero.calm;
     // Calmer over a held glyph, so its silhouette stays crisp.
     vu.uTurbulence.value = (0.46 + Math.abs(scrollState.velocity) * 0.5) * (1 - 0.85 * drawn);
 

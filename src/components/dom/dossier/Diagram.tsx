@@ -60,7 +60,7 @@ export const Diagram = forwardRef<SVGSVGElement, Props>(function Diagram(
   return (
     <svg
       ref={ref}
-      className={g.vertical ? styles.down : styles.across}
+      className={styles.across}
       viewBox={`0 0 ${g.width} ${g.height}`}
       preserveAspectRatio="xMidYMid meet"
       role="group"

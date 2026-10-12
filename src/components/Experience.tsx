@@ -11,7 +11,6 @@ import { ChapterRail } from './dom/ChapterRail';
 import { Hero } from './dom/Hero';
 import { Thaw } from './dom/Thaw';
 import { Archive } from './dom/Archive';
-import { Strata } from './dom/Strata';
 import { SocialStage } from './dom/SocialStage';
 import { SystemToggles } from './dom/SystemToggles';
 
@@ -42,7 +41,6 @@ export function Experience() {
         <Hero />
         <Thaw />
         <Archive />
-        <Strata />
         <SocialStage />
       </main>
 

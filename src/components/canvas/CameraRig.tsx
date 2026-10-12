@@ -12,9 +12,9 @@ import { scrollState, damp } from '@/lib/scrollState';
    distinct chapters read as one descent rather than separate slides.
    ========================================================================= */
 
-/* Depth at each chapter boundary. Pulling in for the career glyphs (01) and the
-   archive lattice (02), easing back for the strata (03). */
-const DOLLY = [9.4, 7.6, 8.2, 8.6];
+/* Depth at each chapter boundary: pulling in for the career glyphs (01),
+   easing back a little for the archive (02). */
+const DOLLY = [9.4, 7.6, 8.2];
 
 /** `t` is in chapter units (0 → chapters-1), not page progress. */
 function sampleDolly(t: number) {

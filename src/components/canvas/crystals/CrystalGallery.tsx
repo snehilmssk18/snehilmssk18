@@ -30,6 +30,11 @@ const SEEDS = [7, 23, 61];
     about 0.85 of its plate, so this keeps it between the slot's heading and
     its readout rather than over them. */
 const PLATE_FILL = 0.74;
+/** Width over height of every crystal render (art/scripts/crystal_core.py).
+    On a portrait phone the stage is far taller than it is wide, so the plate
+    is also held to the slot's width or the crystal ran off both sides. */
+const PLATE_ASPECT = 0.8;
+const PLATE_WIDTH_FILL = 1.0;
 
 export function CrystalGallery() {
   const viewport = useThree((s) => s.viewport);
@@ -81,12 +86,14 @@ export function CrystalGallery() {
     /* --- Registration: shard i behind slot i ---------------------------- */
     let measured = 0;
     let slotHeight = 0;
+    let slotWidth = 0;
     projects.forEach((_, i) => {
       const el = archiveState.slots[i];
       if (!el || !el.isConnected) return;
       const r = el.getBoundingClientRect();
       if (r.width === 0) return;
       slotHeight = r.height;
+      slotWidth = r.width;
       tmp.ndc.set(((r.left + r.width / 2) / size.width) * 2 - 1, -(((r.top + r.height / 2) / size.height) * 2 - 1));
       tmp.ray.setFromCamera(tmp.ndc, camera);
       if (tmp.ray.ray.intersectPlane(tmp.plane, tmp.hit)) {
@@ -105,7 +112,9 @@ export function CrystalGallery() {
     const cam = camera as THREE.PerspectiveCamera;
     camera.getWorldDirection(tmp.forward);
     const halfFov = Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2);
-    const platePx = (slotHeight || size.height * 0.62) * PLATE_FILL;
+    const byHeight = (slotHeight || size.height * 0.62) * PLATE_FILL;
+    const byWidth = ((slotWidth || size.width) * PLATE_WIDTH_FILL) / PLATE_ASPECT;
+    const platePx = Math.min(byHeight, byWidth);
 
     shardRefs.current.forEach((g, i) => {
       if (!g) return;
@@ -123,7 +132,7 @@ export function CrystalGallery() {
        (ParticleField): publish where it is and how big its core reads. */
     const first = shardRefs.current[0];
     const sink = archiveState.sink;
-    sink.valid = !!first && !archiveState.compact && !!projects[0].core.plate && !archiveState.plateFailed[0];
+    sink.valid = !!first && !!projects[0].core.plate && !archiveState.plateFailed[0];
     if (first && sink.valid) {
       first.getWorldPosition(tmp.hit);
       sink.x = tmp.hit.x;

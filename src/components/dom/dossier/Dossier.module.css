@@ -150,8 +150,41 @@
   min-height: 22rem;
 }
 
-.diagramDown {
+/* Phones: the box takes the diagram's own shape (its height, set inline),
+   so the whole system fills the screen's width in one view. Pinches belong
+   to the diagram; at rest a vertical swipe still scrolls on down to the
+   reading band (usePinchZoom sets touch-action as it zooms). */
+.diagramPhone {
   position: relative;
+  width: 100%;
+  max-height: 72svh;
+  overflow: hidden;
+  border-radius: var(--r-md);
+  touch-action: pan-y;
+}
+
+.zoomBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--s-2);
+  min-height: var(--s-4);
+}
+
+.zoomHint {
+  text-transform: none;
+  letter-spacing: 0.04em;
+  color: var(--c-text-faint);
+}
+
+.zoomReset {
+  padding: var(--s-opt) var(--s-2);
+  border: 1px solid var(--c-line-strong);
+  border-radius: var(--r-full);
+  background: var(--c-frost-card);
+  font-size: var(--t-sm);
+  color: var(--c-ink);
+  cursor: pointer;
 }
 
 /* --- Reading band ---------------------------------------------------------- */
@@ -323,8 +356,8 @@
 
 @media (max-width: 899px) {
   .frame {
-    grid-template-rows: auto auto auto;
-    row-gap: var(--s-4);
+    grid-template-rows: auto auto auto auto;
+    row-gap: var(--s-2);
     padding: var(--s-3) var(--s-2) var(--s-5);
   }
 
@@ -334,27 +367,4 @@
   .band { grid-template-columns: 1fr; gap: var(--s-3); }
   .meta { flex-direction: column; }
 
-  /* The walkthrough's caption and player ride the bottom of the screen. */
-  .walk {
-    position: fixed;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    z-index: 2;
-    max-width: none;
-    padding: var(--s-2) var(--s-2) calc(var(--s-3) + env(safe-area-inset-bottom));
-    background: var(--c-frost-card);
-    border-top: 1px solid var(--c-line-strong);
-    border-radius: var(--r-lg) var(--r-lg) 0 0;
-    box-shadow: var(--shadow-soft);
-  }
-
-  .caption {
-    min-height: 0;
-    margin-bottom: var(--s-1);
-    font-size: var(--t-body);
-  }
-
-  /* Room to scroll the last nodes clear of the panel. */
-  .root[data-walking] .frame { padding-bottom: 40svh; }
 }

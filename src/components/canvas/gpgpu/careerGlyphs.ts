@@ -29,9 +29,9 @@
      attr      x = tag, y = param 0..1, zw = octahedral-encoded normal
    ========================================================================= */
 
-type Vec3 = [number, number, number];
+export type Vec3 = [number, number, number];
 
-function mulberry32(seed: number) {
+export function mulberry32(seed: number) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6d2b79f5) >>> 0;
@@ -41,7 +41,7 @@ function mulberry32(seed: number) {
   };
 }
 
-const TAU = Math.PI * 2;
+export const TAU = Math.PI * 2;
 
 /* --- Part tags (shared with the shaders) --------------------------------- */
 
@@ -173,8 +173,8 @@ export const GLYPH_GLSL = /* glsl */ `
 
 /* --- Sampling ------------------------------------------------------------ */
 
-type Sample = { p: Vec3; n: Vec3; param: number };
-type Part = { weight: number; tag: number; sample: (rand: () => number) => Sample };
+export type Sample = { p: Vec3; n: Vec3; param: number };
+export type Part = { weight: number; tag: number; sample: (rand: () => number) => Sample };
 
 const norm = (v: Vec3): Vec3 => {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
@@ -187,7 +187,7 @@ const cross = (a: Vec3, b: Vec3): Vec3 => [
 ];
 
 /** Cylinder side about the y axis. */
-function cylSide(c: Vec3, r: number, h: number, tag: number, ink = 1): Part {
+export function cylSide(c: Vec3, r: number, h: number, tag: number, ink = 1): Part {
   return {
     weight: TAU * r * h * ink,
     tag,
@@ -203,7 +203,7 @@ function cylSide(c: Vec3, r: number, h: number, tag: number, ink = 1): Part {
 }
 
 /** Disk (or annulus) facing +y or -y. */
-function capY(c: Vec3, r: number, up: number, tag: number, ink = 1): Part {
+export function capY(c: Vec3, r: number, up: number, tag: number, ink = 1): Part {
   return {
     weight: Math.PI * r * r * ink,
     tag,
@@ -216,7 +216,7 @@ function capY(c: Vec3, r: number, up: number, tag: number, ink = 1): Part {
 }
 
 /** Disk (or annulus) facing +z or -z. */
-function capZ(c: Vec3, r: number, front: number, tag: number, inner = 0, ink = 1): Part {
+export function capZ(c: Vec3, r: number, front: number, tag: number, inner = 0, ink = 1): Part {
   return {
     weight: Math.PI * (r * r - inner * inner) * ink,
     tag,
@@ -229,7 +229,7 @@ function capZ(c: Vec3, r: number, front: number, tag: number, inner = 0, ink = 1
 }
 
 /** Cylinder side about the z axis (a door's edge, a coin's rim). */
-function rimZ(c: Vec3, r: number, depth: number, tag: number, ink = 1): Part {
+export function rimZ(c: Vec3, r: number, depth: number, tag: number, ink = 1): Part {
   return {
     weight: TAU * r * depth * ink,
     tag,
@@ -244,7 +244,7 @@ function rimZ(c: Vec3, r: number, depth: number, tag: number, ink = 1): Part {
   };
 }
 
-function sphere(c: Vec3, r: number, tag: number, ink = 1): Part {
+export function sphere(c: Vec3, r: number, tag: number, ink = 1): Part {
   return {
     weight: 4 * Math.PI * r * r * ink,
     tag,
@@ -258,7 +258,7 @@ function sphere(c: Vec3, r: number, tag: number, ink = 1): Part {
   };
 }
 
-function box(c: Vec3, s: Vec3, tag: number, ink = 1): Part {
+export function box(c: Vec3, s: Vec3, tag: number, ink = 1): Part {
   const areas = [s[1] * s[2], s[1] * s[2], s[0] * s[2], s[0] * s[2], s[0] * s[1], s[0] * s[1]];
   const total = areas.reduce((a, b) => a + b, 0);
   return {
@@ -281,7 +281,7 @@ function box(c: Vec3, s: Vec3, tag: number, ink = 1): Part {
 
 /** A tube along any path, sampled evenly by arc length; param runs 0..1
     along it, remapped to [p0, p1] so connected tubes share one param. */
-function tube(path: (t: number) => Vec3, r: number, tag: number, p0 = 0, p1 = 1, ink = 1): Part {
+export function tube(path: (t: number) => Vec3, r: number, tag: number, p0 = 0, p1 = 1, ink = 1): Part {
   const N = 128;
   const pts: Vec3[] = [];
   const cum = [0];
@@ -328,7 +328,7 @@ function tube(path: (t: number) => Vec3, r: number, tag: number, p0 = 0, p1 = 1,
   };
 }
 
-function cubic(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) {
+export function cubic(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) {
   return (t: number): Vec3 => {
     const u = 1 - t;
     const a = u * u * u;
@@ -343,7 +343,7 @@ function cubic(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3) {
   };
 }
 
-const lerp3 = (a: Vec3, b: Vec3) => (t: number): Vec3 => [
+export const lerp3 = (a: Vec3, b: Vec3) => (t: number): Vec3 => [
   a[0] + (b[0] - a[0]) * t,
   a[1] + (b[1] - a[1]) * t,
   a[2] + (b[2] - a[2]) * t,
@@ -366,7 +366,7 @@ export type GlyphCloud = { position: Float32Array; attr: Float32Array };
 
 /** Deal `count` beads across the parts by weight. A part may also add a
     custom weight via `ink` where its surface would otherwise starve. */
-function build(parts: Part[], count: number, seed: number, offset: Vec3 = [0, 0, 0]): GlyphCloud {
+export function build(parts: Part[], count: number, seed: number, offset: Vec3 = [0, 0, 0]): GlyphCloud {
   const rand = mulberry32(seed);
   const position = new Float32Array(count * 4);
   const attr = new Float32Array(count * 4);

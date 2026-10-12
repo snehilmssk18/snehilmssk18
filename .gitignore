@@ -25,3 +25,4 @@ out
 art/src/
 art/out/
 *.blend1
+.vercel

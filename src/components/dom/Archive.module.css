@@ -8,8 +8,8 @@
             (after igloo.inc's portfolio). The middle of every stage is
             deliberately empty; that void IS the crystal. Labels sit around
             it like a survey readout, joined to it by leader lines.
-   .cards   the compact fallback below 900px, where the same button becomes a
-            conventional glass card.
+            Phones keep the stages; their labels move above and below
+            the crystal (owner's call: the crystals on phones, not cards).
    ========================================================================= */
 
 .slots {
@@ -161,94 +161,33 @@
   border-radius: var(--r-sm);
 }
 
-/* --- Compact fallback ---------------------------------------------------- */
-
-.cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.card {
-  display: block;
-  text-align: left;
-  width: 100%;
-}
-
-.card .slotFrame {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: var(--s-3);
-  padding: var(--s-3);
-  border-color: var(--c-line);
-  border-radius: var(--r-lg);
-  background: var(--c-glass);
-  backdrop-filter: var(--blur-glass);
-  -webkit-backdrop-filter: var(--blur-glass);
-}
-
-.card:hover .slotFrame {
-  border-color: var(--c-accent);
-  background: var(--c-glass-hi);
-}
-
-.cardBody {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-2);
-}
-
-.cardBlurb {
-  font-size: var(--t-sm);
-  line-height: var(--lh-body);
-  color: var(--c-text-dim);
-  text-wrap: pretty;
-}
-
-.stack {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--s-1);
-}
-
-.chip {
-  padding: var(--s-opt) var(--s-1);
-  border: 1px solid var(--c-line);
-  border-radius: var(--r-sm);
-  font-family: var(--font-mono);
-  font-size: var(--t-mono);
-  letter-spacing: 0.06em;
-  color: var(--c-text-faint);
-}
-
-.card .slotHead {
-  display: flex;
-  flex-direction: column;
-  gap: var(--s-opt);
-}
-
-.card .title { font-size: var(--t-lead); }
-
-/* In compact mode the leader line has nothing to point at. */
-.card .leader { display: none; }
-
-/* Side by side, the readout and the call to action fight for a narrow
-   column and the "Open the architecture" cue wraps mid-phrase. Stack them instead. */
-.card .slotFoot {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: var(--s-2);
-}
-
-.card .explore {
-  align-items: flex-start;
-  text-align: left;
-}
-
-.card .exploreRule { transform-origin: left center; }
-
 @media (max-width: 1180px) {
   .slot .slotHead { max-width: 34%; }
+}
+
+/* Phones: the crystal fills the middle of the stage at nearly the screen's
+   width, so nothing can sit beside it. Title above it, readout and the call
+   to action below it; the leader has nowhere to drop and goes. */
+@media (max-width: 899px) {
+  .slot .slotHead {
+    top: 9%;
+    max-width: 100%;
+  }
+
+  .slot .leader { display: none; }
+
+  .slot .readout {
+    top: auto;
+    right: auto;
+    left: 0;
+    bottom: 9%;
+    align-items: flex-start;
+  }
+
+  .slot .explore {
+    right: 0;
+    bottom: 9%;
+  }
+
+  .slot .exploreRule { width: var(--s-8); }
 }

@@ -80,16 +80,32 @@
   align-items: flex-end;
   /* Lifted clear of the fold's foot (owner's call, raised again Oct 2026),
      by height so short screens keep it clear of the name. */
-  margin-bottom: clamp(var(--s-8), 16vh, var(--s-20));
+  margin-bottom: clamp(var(--s-4), 8vh, var(--s-12));
+}
+
+/* "These days", bottom left, in the reading column (NowList). */
+.now { flex: 0 1 auto; }
+
+/* The motto stands aside (owner's call): a quiet caption under the
+   sphere's lower right, below its outline, so no line of it sits on
+   beads. Out of the shell so it can sit lower than the list, on the
+   right edge of the content column. */
+.motto {
+  position: absolute;
+  right: max(var(--gutter), calc((100% - var(--max-w)) / 2 + var(--gutter)));
+  bottom: clamp(var(--s-6), 9vh, var(--s-12));
 }
 
 .tagline {
-  max-width: var(--max-read);
-  font-size: var(--t-lead);
+  display: block;
+  max-width: 30ch;
+  font-size: var(--t-body);
   line-height: 1.45;
   letter-spacing: var(--ls-snug);
   font-weight: 500;
-  color: var(--c-text);
+  /* Sits on the slate floor, where faint text fails contrast. */
+  color: var(--c-ink-3);
+  text-align: right;
   text-wrap: balance;
   will-change: transform, opacity;
 }
@@ -136,6 +152,19 @@
 }
 
 /* --- Responsive --------------------------------------------------------- */
+
+@media (max-width: 899px) {
+  /* Phones and tablets: the motto back in the flow, under the list. */
+  .motto {
+    position: static;
+    width: 100%;
+    max-width: var(--max-w);
+    margin-inline: auto;
+    padding-inline: var(--gutter);
+    margin-top: var(--s-4);
+  }
+  .tagline { text-align: left; }
+}
 
 @media (max-width: 520px) {
   .hint { display: none; }

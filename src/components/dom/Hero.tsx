@@ -6,6 +6,8 @@ import { identity, chapters } from '@/config/content';
 import { scrollTo } from './SmoothScroll';
 import { GlitchText } from './GlitchText';
 import { MistText } from './MistText';
+import { NowLine } from './NowLine';
+import { heroState } from '@/lib/heroState';
 import styles from './Hero.module.css';
 
 /* ============================================================================
@@ -41,7 +43,12 @@ export function Hero() {
         },
         (context) => {
           const { motion } = context.conditions as { motion: boolean; reduced: boolean };
-              if (!motion) return;
+          /* The sphere becomes the first "these days" glyph once the name
+             has landed; under reduced motion, as soon as it can. */
+          if (!motion) {
+            heroState.intro = 1;
+            return;
+          }
 
           const tl = gsap.timeline({ delay: INTRO_START });
 
@@ -62,10 +69,17 @@ export function Hero() {
               '-=0.9',
             )
             .fromTo(
+              `.${styles.now} > *`,
+              { yPercent: 40, y: 0, opacity: 0 },
+              { yPercent: 0, y: 0, opacity: 1, duration: 1.0, stagger: 0.06, ease: 'expo.out' },
+              '-=0.9',
+            )
+            .fromTo(heroState, { intro: 0 }, { intro: 1, duration: 1.8, ease: 'power2.out' }, '<')
+            .fromTo(
               `.${styles.tagline}`,
               { yPercent: 40, y: 0, opacity: 0 },
               { yPercent: 0, y: 0, opacity: 1, duration: 1.1, ease: 'expo.out' },
-              '-=0.95',
+              '-=1.2',
             )
             .fromTo(`.${styles.hint}`, { opacity: 0 }, { opacity: 1, duration: 0.8 }, '-=0.6');
 
@@ -123,13 +137,18 @@ export function Hero() {
         </div>
 
         <div className={styles.bottom}>
-          <GlitchText
-            className={styles.tagline}
-            from={identity.motto.from}
-            to={identity.motto.to}
-            delay={MOTTO_TURN}
-          />
+          <NowLine className={styles.now} />
         </div>
+      </div>
+
+      {/* The motto stands aside, under the sphere at its lower right. */}
+      <div className={`${styles.motto} ${styles.parallax}`}>
+        <GlitchText
+          className={styles.tagline}
+          from={identity.motto.from}
+          to={identity.motto.to}
+          delay={MOTTO_TURN}
+        />
       </div>
 
       <button className={styles.hint} onClick={() => scrollTo(`#${chapters[1].id}`)}>

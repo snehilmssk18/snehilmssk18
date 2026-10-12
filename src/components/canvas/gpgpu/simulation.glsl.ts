@@ -1,5 +1,6 @@
 import { NOISE_CHUNK } from './noise.glsl';
 import { GLYPH_GLSL } from './careerGlyphs';
+import { HERO_POSE_GLSL, HERO_MOVE_GLSL } from './heroGlyphs';
 
 /* ============================================================================
    SIMULATION SHADERS
@@ -25,7 +26,8 @@ uniform float uDelta;
    chain is itself blending while the chapter blends with its neighbour.
 
    KIND says how to read a slot: 0 a plain cloud, 1 the stream (procedural,
-   no texture), 2 pipeline, 3 book, 4 vault. A glyph is posed (a 3/4 view,
+   no texture), 2 pipeline, 3 book, 4 vault, 5 the sink, 6..11 the hero's
+   "these days" glyphs (heroGlyphs.ts: still here, moved at draw time). A glyph is posed (a 3/4 view,
    turning a little) and its moving parts are animated here, from the part
    tag and param in its attr texture. */
 uniform sampler2D uTargetA;
@@ -63,6 +65,7 @@ uniform float uPointerStrength;
 
 ${NOISE_CHUNK}
 ${GLYPH_GLSL}
+${HERO_POSE_GLSL}
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -151,6 +154,8 @@ vec3 sinkTarget(vec2 uv) {
 }
 
 vec3 slotTarget(sampler2D tex, sampler2D attr, float kind, vec2 uv) {
+  // A hero glyph: its still sculpture, posed. Its parts move at draw time.
+  if (kind > 5.5) return heroPose(kind - 6.0) * texture2D(tex, uv).xyz;
   if (kind > 4.5) return sinkTarget(uv);
   if (kind > 0.5 && kind < 1.5) return streamTarget(uv);
   vec3 p = texture2D(tex, uv).xyz;
@@ -181,7 +186,7 @@ void main() {
      once the weight passes a threshold set by its distance from the engine.
      On the way in no such care is needed: the sink starts as the stream. */
   vec3 w = uWeights;
-  vec3 isSink = step(vec3(4.5), uKinds);
+  vec3 isSink = step(vec3(4.5), uKinds) * (1.0 - step(vec3(5.5), uKinds));
   float sinkW = dot(w, isSink);
   if (uTake > 0.5 && sinkW > 0.0001) {
     float first = clamp(length(uSink - pos) / max(uSinkR * 16.0, 1e-3), 0.0, 1.0) * 0.75;
@@ -318,6 +323,8 @@ uniform vec3 uSink;
 uniform float uSinkR;
 uniform float uSinkW;
 uniform float uPacketX;
+uniform float uHeroClock;  // the hero glyphs' clock (integrated: it quickens)
+uniform float uSwell;      // 0..1: may fast beads swell and frost (not between hero glyphs)
 
 attribute vec2  aRef;
 attribute float aSeed;
@@ -333,15 +340,34 @@ varying float vTint;
 varying float vSignal;
 
 ${GLYPH_GLSL}
+${HERO_POSE_GLSL}
+${HERO_MOVE_GLSL}
 
 // A short comet of light: sharp head, soft tail behind it.
 float comet(float x) {
   return smoothstep(0.0, 0.05, x) * (1.0 - smoothstep(0.05, 0.24, x));
 }
 
-void glyphLook(sampler2D attr, float kind, float w, vec3 pos,
+void glyphLook(sampler2D attr, float kind, float w, vec3 pos, vec3 rest,
                inout vec3 nSum, inout float nW, inout float tint, inout float signal) {
   if (w < 0.001 || kind < 0.5) return;
+  if (kind > 5.5) {
+    // A hero glyph: its part's normal, tint and light, read at the bead's
+    // still place in the canonical frame (before heroPos moved it).
+    vec4 a = texture2D(attr, aRef);
+    mat3 P = heroPose(kind - 6.0);
+    vec3 c = (rest * P) / HERO_SCALE;
+    vec3 n = decodeNormal(a.zw);
+    float ht, hs;
+    heroMove(kind - 6.0, a.x, a.y, uHeroClock, c, n, ht, hs);
+    tint += w * ht;
+    signal += w * hs;
+    float near = 1.0 - smoothstep(0.0, 0.55, length(pos.xy - uHover.xy));
+    signal += w * uHoverAmt * near * 0.7;
+    nSum += (P * n) * w;
+    nW += w;
+    return;
+  }
   if (kind < 1.5 || kind > 4.5) {
     // The stream carries one packet of signal along its length (and keeps
     // it while it flows into the crystal, so the hand-over shows no seam).
@@ -404,8 +430,25 @@ vec3 spinWheel(vec3 pos, sampler2D attr, float kind, float w) {
   return mix(pos, uPoseVault * c, w);
 }
 
+// A hero glyph's moving parts, applied here like the wheel: the bead is
+// carried into its glyph's canonical frame, moved, and posed back.
+vec3 heroPos(vec3 pos, sampler2D attr, float kind, float w) {
+  if (w < 0.001 || kind < 5.5) return pos;
+  vec4 a = texture2D(attr, aRef);
+  mat3 P = heroPose(kind - 6.0);
+  vec3 c = (pos * P) / HERO_SCALE;
+  vec3 n = vec3(0.0, 0.0, 1.0);
+  float ht, hs;
+  heroMove(kind - 6.0, a.x, a.y, uHeroClock, c, n, ht, hs);
+  return mix(pos, P * (c * HERO_SCALE), w);
+}
+
 void main() {
   vec3 pos = texture2D(uPositions, aRef).xyz;
+  vec3 rest = pos;
+  pos = heroPos(pos, uAttrA, uKinds.x, uWeights.x);
+  pos = heroPos(pos, uAttrB, uKinds.y, uWeights.y);
+  pos = heroPos(pos, uAttrC, uKinds.z, uWeights.z);
   pos = spinWheel(pos, uAttrA, uKinds.x, uWeights.x);
   pos = spinWheel(pos, uAttrB, uKinds.y, uWeights.y);
   pos = spinWheel(pos, uAttrC, uKinds.z, uWeights.z);
@@ -414,9 +457,9 @@ void main() {
   float nW = 0.0;
   float tint = 0.0;
   float signal = 0.0;
-  glyphLook(uAttrA, uKinds.x, uWeights.x, pos, nSum, nW, tint, signal);
-  glyphLook(uAttrB, uKinds.y, uWeights.y, pos, nSum, nW, tint, signal);
-  glyphLook(uAttrC, uKinds.z, uWeights.z, pos, nSum, nW, tint, signal);
+  glyphLook(uAttrA, uKinds.x, uWeights.x, pos, rest, nSum, nW, tint, signal);
+  glyphLook(uAttrB, uKinds.y, uWeights.y, pos, rest, nSum, nW, tint, signal);
+  glyphLook(uAttrC, uKinds.z, uWeights.z, pos, rest, nSum, nW, tint, signal);
   // Never normalise a vector that can be zero: plain clouds carry none.
   float nl = length(nSum);
   vObjNormal = nl > 1e-4 ? normalize(normalMatrix * (nSum / nl)) * min(nW, 1.0) : vec3(0.0);
@@ -432,13 +475,13 @@ void main() {
 
   vSeed  = aSeed;
   vDepth = dist;
-  vSpeed = speed;
+  vSpeed = speed * uSwell;
 
   // Beads drifting at the near plane are dropped, not blown up.
   vNear = smoothstep(0.0, uNearFade, dist);
 
   // Fast beads swell slightly: motion made visible without a glow.
-  float energy = 1.0 + clamp(speed * 0.8, 0.0, 0.5);
+  float energy = 1.0 + clamp(speed * 0.8, 0.0, 0.5) * uSwell;
 
   float size = uSize * aScale * energy * uReveal * uPixelRatio * (10.0 / dist);
   gl_PointSize = min(size, uMaxSize * uPixelRatio);

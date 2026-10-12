@@ -94,40 +94,6 @@ export function latticeCloud(count: number, cols = 9, rows = 5, layers = 3): Clo
   return out;
 }
 
-/* --- 03 · STRATA ------------------------------------------------------- */
-/** Horizontal sediment bands of varying density — an ice core, in section. */
-export function strataCloud(count: number, bands = 4): Cloud {
-  const rand = mulberry32(53);
-  const out = new Float32Array(count * 4);
-
-  // Uneven band thickness and density is what sells it as a real core sample.
-  const density = [0.34, 0.24, 0.26, 0.16];
-  const thickness = [0.34, 0.2, 0.26, 0.16];
-
-  const cumulative: number[] = [];
-  let acc = 0;
-  for (let b = 0; b < bands; b++) {
-    acc += density[b % density.length];
-    cumulative.push(acc);
-  }
-
-  for (let i = 0; i < count; i++) {
-    const r = rand() * acc;
-    let band = 0;
-    while (band < bands - 1 && r > cumulative[band]) band++;
-
-    const bandCentre = (band / (bands - 1) - 0.5) * FIELD.height;
-    const bandThickness = thickness[band % thickness.length] * FIELD.height * 0.5;
-
-    const o = i * 4;
-    out[o + 0] = (rand() - 0.5) * FIELD.width * 1.12;
-    out[o + 1] = bandCentre + (rand() - 0.5) * bandThickness;
-    out[o + 2] = (rand() - 0.5) * FIELD.depth * 1.3;
-    out[o + 3] = 1;
-  }
-  return out;
-}
-
 /* --- Initial state ----------------------------------------------------- */
 /** The field starts already formed as the opening sphere, bead for bead the
     same positions as its target, so a reload shows the sphere at once rather
@@ -157,6 +123,5 @@ export function buildTargets(size: number): THREE.DataTexture[] {
     sphere,
     sphere,
     cloudToTexture(latticeCloud(count), size),
-    cloudToTexture(strataCloud(count), size),
   ];
 }

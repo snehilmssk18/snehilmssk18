@@ -1,12 +1,12 @@
 /* ============================================================================
    DIAGRAM
 
-   Sizes are in view units: across, the diagram is scaled to fit the room the
-   dossier leaves it (about 1:1 on a laptop); down, the view is 360 units
-   wide and drawn about 1:1 on a phone.
+   Sizes are in view units. Both layouts are scaled to fit the room the
+   dossier leaves them: about 1:1 on a laptop, about half size in the phone
+   bands (pinch to zoom).
    ========================================================================= */
 
-/* Across: fills its cell and letterboxes inside it. */
+/* Fills its cell and letterboxes inside it. */
 .across {
   position: absolute;
   inset: 0;
@@ -17,13 +17,6 @@
   overflow: hidden;
 }
 
-/* Down: as tall as it needs; the dossier scrolls. */
-.down {
-  display: block;
-  width: 100%;
-  height: auto;
-  overflow: visible;
-}
 
 .laneLabel {
   fill: var(--c-text-faint);

@@ -331,9 +331,10 @@ export function Thaw() {
           }
           const p = experienceState.progress;
           counts.forEach((el, i) => {
-            if (!el) return;
+            const target = experience[i].metric.value;
+            if (!el || typeof target !== 'number') return;
             const t = Math.min(Math.max((p - (STATION_CENTRES[i] - 0.11)) / 0.09, 0), 1);
-            const v = Math.round(experience[i].metric.value * (1 - Math.pow(1 - t, 3)));
+            const v = Math.round(target * (1 - Math.pow(1 - t, 3)));
             if (v !== shown[i]) {
               shown[i] = v;
               el.textContent = formatCount(v);
@@ -366,7 +367,7 @@ export function Thaw() {
           tl.kill();
           delete section.dataset.layout;
           experienceState.progress = 0;
-          counts.forEach((el, i) => el && (el.textContent = formatCount(experience[i].metric.value)));
+          counts.forEach((el, i) => el && (el.textContent = String(experience[i].metric.value)));
           gsap.set(
             [
               ...stations.flatMap((s) => Array.from(s.querySelectorAll('[data-part], [data-rule]'))),
@@ -525,7 +526,8 @@ function Station({ station }: { station: ExperienceStation }) {
       <p className={styles.metric} data-part>
         <span className={styles.metricValue}>
           {metric.prefix}
-          <span data-count>{metric.value}</span>
+          {/* Only a figure counts up; a word is simply there. */}
+          {typeof metric.value === 'number' ? <span data-count>{metric.value}</span> : metric.value}
           {metric.suffix}
         </span>
         <span className={styles.metricLabel}>{metric.label}</span>

@@ -7,7 +7,6 @@ import { scrollState } from '@/lib/scrollState';
 import { socialState } from '@/lib/socialState';
 import { identity, socials, socialsSection } from '@/config/content';
 import { scrollTo } from './SmoothScroll';
-import { useDeviceTier } from '@/hooks/useDeviceTier';
 import styles from './SocialStage.module.css';
 
 const StageCanvas = dynamic(
@@ -61,7 +60,6 @@ export function SocialStage() {
 
   /* The selector's active item changes a handful of times per visit, so it
      is real React state; the canvas reads the same fact from socialState. */
-  const { simSize } = useDeviceTier();
   const [active, setActive] = useState(0);
   const activeRef = useRef(0);
   const show = (i: number) => {
@@ -184,7 +182,7 @@ export function SocialStage() {
 
         // End state pinned (fromTo): see Chapter.
         const colophon = gsap.fromTo(
-          `.${styles.colophonItem}`,
+          `.${styles.colophonLine}`,
           { opacity: 0, y: 24 },
           {
             opacity: 1,
@@ -307,30 +305,14 @@ export function SocialStage() {
         </div>
       </section>
 
-      {/* The design story, stated plainly rather than left implied. */}
+      {/* Just the signature: the colophon paragraphs and the location line
+          were removed at the owner's call (Oct 2026). */}
       <footer ref={footer} className={styles.colophon}>
         <div className={styles.colophonGrid}>
-          <p className={styles.colophonItem}>
-            <strong>Concept.</strong> A core sample taken through an ice shelf. Five chapters,
-            five particle formations, one continuous descent, ending in a lit chamber.
-          </p>
-
-          <p className={styles.colophonItem}>
-            <strong>Built with</strong> Next.js, React Three Fiber, GSAP ScrollTrigger, a GPGPU
-            particle simulation and custom GLSL.
-          </p>
-
-          <p className={styles.colophonItem}>
-            <strong>{(simSize * simSize).toLocaleString('en-US')} particles</strong> on this
-            device, simulated on the GPU across two ping-ponged float textures and drawn as lit
-            beads in a single call.
-          </p>
-
           <div className={styles.colophonLine}>
             <span className="u-cue">
               © {new Date().getFullYear()} {identity.name}
             </span>
-            <span className="u-cue">{identity.location}</span>
           </div>
         </div>
       </footer>

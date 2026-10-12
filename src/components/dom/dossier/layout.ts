@@ -6,15 +6,13 @@ import type { ArchNode, Architecture } from '@/config/content';
    Grid → coordinates. Nothing in a project's architecture is authored in
    pixels: nodes carry a lane (`col`) and a `row`, and this file places them.
 
-   Two layouts from one graph:
+   Two layouts from one graph, both drawn whole and scaled to fit:
 
    - Across (desktop): lanes are columns left to right, rows stack inside
      them, edges are curves between columns, and return routes run under the
      whole diagram.
-   - Down (phones): one column, lane by lane, rows in order. A sideways
-     diagram would need panning at 390 px, so edges become arcs in the left
-     gutter (an arc diagram: a longer arc nests outside a shorter one it
-     overlaps) and return routes arc in the right gutter, dashed.
+   - Bands (phones): the same diagram on its side, lanes as bands down the
+     screen, so it fits a portrait screen in one view; pinch to zoom.
 
    The renderer only ever reads the Geometry, never the mode.
    ========================================================================= */
@@ -44,6 +42,7 @@ export type PlacedEdge = {
 };
 
 export type Geometry = {
+  /** Flow runs top to bottom (the phone bands), not left to right. */
   vertical: boolean;
   width: number;
   height: number;
@@ -54,8 +53,8 @@ export type Geometry = {
   text: { label: number; labelSolo: number; sub: number };
 };
 
-export function layout(arch: Architecture, vertical: boolean): Geometry {
-  return vertical ? down(arch) : across(arch);
+export function layout(arch: Architecture, phone: boolean): Geometry {
+  return phone ? bands(arch) : across(arch);
 }
 
 /* --- Across -------------------------------------------------------------- */
@@ -213,127 +212,137 @@ function bracketPath(a: PlacedNode, b: PlacedNode) {
   ].join(' ');
 }
 
-/* --- Down ---------------------------------------------------------------- */
+/* --- Bands (phones) ------------------------------------------------------ */
 
-const DOWN_W = 360;
-const GUTTER_L = 72;
-const GUTTER_R = 34;
-const DOWN = {
-  plain: { h: 64, text: { label: 27, labelSolo: 38, sub: 46 }, strip: null },
-  live: { h: 88, text: { label: 27, labelSolo: 38, sub: 46 }, strip: { top: 58, h: 20 } },
-} as const;
-const DOWN_GAP = 12;
-const LANE_HEAD = 34;
-const LANE_GAP = 20;
-/** Arc reach: the first level and each one outside it. */
-const ARC_BASE = 10;
-const ARC_STEP = 9;
-/** How far from a box's middle its outermost arc port sits. */
-const PORT_SPREAD = 18;
+/* The across diagram turned on its side for a portrait screen: each lane is
+   a band down the page and its rows sit side by side inside it, so the
+   whole system is roughly square and fits one phone screen (owner's call:
+   the architecture in a single view, zoomed by pinching for detail). Flow
+   runs top to bottom between bands; a lane to the left of a node becomes a
+   band above it. Return routes run down the right-hand margin. */
 
-function down(arch: Architecture): Geometry {
-  const w = DOWN_W - GUTTER_L - GUTTER_R;
-  const x = GUTTER_L + w / 2;
-  const spec = hasLive(arch) ? DOWN.live : DOWN.plain;
+const BAND_NODE_W = 204;
+const BAND_COL_GAP = 40;
+const BAND_SIDE = 26;
+const BAND_RIGHT = 46;
+const BAND_LABEL = 30;
+const BAND_GAP = 64;
+const BAND_TOP = 8;
+/** How far a same-band bracket drops below its band. */
+const BAND_BRACKET = 20;
+
+function bands(arch: Architecture): Geometry {
+  const spec = hasLive(arch) ? ACROSS.live : ACROSS.plain;
+  const cols = Math.max(...arch.nodes.map((n) => n.row)) + 1;
+  const width = BAND_SIDE + cols * BAND_NODE_W + (cols - 1) * BAND_COL_GAP + BAND_RIGHT;
+  const bandTop = (lane: number) => BAND_TOP + lane * (BAND_LABEL + spec.h + BAND_GAP);
 
   const byId: Record<string, PlacedNode> = {};
-  const nodes: PlacedNode[] = [];
-  const lanes: LaneMark[] = [];
-
-  let y = 8;
-  arch.lanes.forEach((label, lane) => {
-    if (lane > 0) y += LANE_GAP;
-    lanes.push({
-      label,
-      x: GUTTER_L,
-      y: y + 18,
-      anchor: 'start',
-      rule: lane > 0 ? { x1: GUTTER_L, y1: y - LANE_GAP / 2, x2: DOWN_W - GUTTER_R, y2: y - LANE_GAP / 2 } : undefined,
-    });
-    y += LANE_HEAD;
-
-    arch.nodes
-      .filter((n) => n.col === lane)
-      .sort((p, q) => p.row - q.row)
-      .forEach((node) => {
-        const placed: PlacedNode = { ...node, w, h: spec.h, x, y };
-        if (spec.strip && node.live) placed.strip = stripOf(placed, spec.strip.top, spec.strip.h);
-        byId[node.id] = placed;
-        nodes.push(placed);
-        y += spec.h + DOWN_GAP;
-      });
+  const nodes = arch.nodes.map((node) => {
+    const placed: PlacedNode = {
+      ...node,
+      w: BAND_NODE_W,
+      h: spec.h,
+      x: BAND_SIDE + node.row * (BAND_NODE_W + BAND_COL_GAP) + BAND_NODE_W / 2,
+      y: bandTop(node.col) + BAND_LABEL,
+    };
+    if (spec.strip && node.live) placed.strip = stripOf(placed, spec.strip.top, spec.strip.h);
+    byId[node.id] = placed;
+    return placed;
   });
-  const height = y - DOWN_GAP + 12;
 
-  /* Arc levels per gutter: shortest arcs first, each one level outside any
-     already placed arc it overlaps, so nested arcs never cross. */
-  type Span = { lo: number; hi: number; level: number };
-  const placedSpans: Record<'left' | 'right', Span[]> = { left: [], right: [] };
-  const maxLevel = {
-    left: Math.floor((GUTTER_L - 8 - ARC_BASE) / ARC_STEP) + 1,
-    right: Math.floor((GUTTER_R - 6 - ARC_BASE) / ARC_STEP) + 1,
-  };
+  const lastLane = arch.lanes.length - 1;
+  const height = bandTop(lastLane) + BAND_LABEL + spec.h + BAND_BRACKET + 16;
 
-  const candidates = arch.edges
-    .map((edge) => ({ edge, a: byId[edge.from], b: byId[edge.to] }))
-    .filter((c): c is { edge: (typeof arch.edges)[number]; a: PlacedNode; b: PlacedNode } => !!c.a && !!c.b)
-    .map((c) => ({ ...c, ya: c.a.y + c.a.h / 2, yb: c.b.y + c.b.h / 2 }))
-    .sort((p, q) => Math.abs(p.ya - p.yb) - Math.abs(q.ya - q.yb));
+  const lanes: LaneMark[] = arch.lanes.map((label, i) => ({
+    label,
+    x: BAND_SIDE,
+    y: bandTop(i) + 20,
+    anchor: 'start',
+    rule:
+      i > 0
+        ? { x1: BAND_SIDE, y1: bandTop(i) - BAND_GAP / 2 + 8, x2: width - BAND_RIGHT, y2: bandTop(i) - BAND_GAP / 2 + 8 }
+        : undefined,
+  }));
 
-  const arcs = candidates.map(({ edge, a, b, ya, yb }) => {
+  const edges: PlacedEdge[] = [];
+  arch.edges.forEach((edge) => {
+    const a = byId[edge.from];
+    const b = byId[edge.to];
+    if (!a || !b) return;
     const feedback = !!edge.feedback;
-    const side: 'left' | 'right' = feedback ? 'right' : 'left';
-    const lo = Math.min(ya, yb);
-    const hi = Math.max(ya, yb);
-    const below = placedSpans[side].filter((s) => s.lo < hi && lo < s.hi);
-    const level = Math.min(maxLevel[side], 1 + Math.max(0, ...below.map((s) => s.level)));
-    placedSpans[side].push({ lo, hi, level });
-    return { edge, a, b, ya, yb, side, level, offA: 0, offB: 0 };
-  });
+    const sameBand = a.col === b.col;
+    const lo = Math.min(a.row, b.row);
+    const hi = Math.max(a.row, b.row);
+    const blocked = sameBand && arch.nodes.some((n) => n.col === a.col && n.row > lo && n.row < hi);
 
-  /* Ports: where several arcs meet one box they attach at different heights
-     along its edge, ordered by where their other end is, so they fan out
-     instead of all leaving through one point. */
-  const ports = new Map<string, { arc: (typeof arcs)[number]; end: 'a' | 'b'; other: number }[]>();
-  arcs.forEach((arc) => {
-    (['a', 'b'] as const).forEach((end) => {
-      const key = `${arc[end].id}:${arc.side}`;
-      const list = ports.get(key) ?? [];
-      list.push({ arc, end, other: end === 'a' ? arc.yb : arc.ya });
-      ports.set(key, list);
-    });
-  });
-  ports.forEach((list) => {
-    list.sort((p, q) => p.other - q.other);
-    list.forEach((port, k) => {
-      const off = list.length === 1 ? 0 : -PORT_SPREAD + (2 * PORT_SPREAD * k) / (list.length - 1);
-      if (port.end === 'a') port.arc.offA = off;
-      else port.arc.offB = off;
-    });
-  });
+    let d: string;
+    let lx = (a.x + b.x) / 2;
+    let ly: number;
+    if (sameBand && (feedback || blocked)) {
+      // Under the band: out of the source's foot and up into the target's.
+      const foot = a.y + a.h;
+      const out = foot + BAND_BRACKET;
+      const r = 10;
+      const dir = b.x > a.x ? 1 : -1;
+      d = [
+        `M ${a.x} ${foot}`,
+        `L ${a.x} ${out - r}`,
+        `Q ${a.x} ${out} ${a.x + dir * r} ${out}`,
+        `L ${b.x - dir * r} ${out}`,
+        `Q ${b.x} ${out} ${b.x} ${out - r}`,
+        `L ${b.x} ${foot}`,
+      ].join(' ');
+      ly = out + 12;
+    } else if (sameBand) {
+      // Neighbours in a band: straight across between the facing sides.
+      const right = b.x > a.x;
+      const y = a.y + a.h / 2;
+      d = `M ${right ? a.x + a.w / 2 : a.x - a.w / 2} ${y} L ${right ? b.x - b.w / 2 : b.x + b.w / 2} ${y}`;
+      ly = y - 8;
+    } else if (feedback) {
+      // A return between bands: down (or up) the right-hand margin.
+      const ay = a.y + a.h / 2;
+      const by = b.y + b.h / 2;
+      const ax = a.x + a.w / 2;
+      const bx = b.x + b.w / 2;
+      const rail = width - BAND_RIGHT / 2;
+      const r = 12;
+      const dir = by > ay ? 1 : -1;
+      d = [
+        `M ${ax} ${ay}`,
+        `L ${rail - r} ${ay}`,
+        `Q ${rail} ${ay} ${rail} ${ay + dir * r}`,
+        `L ${rail} ${by - dir * r}`,
+        `Q ${rail} ${by} ${rail - r} ${by}`,
+        `L ${bx} ${by}`,
+      ].join(' ');
+      lx = rail - 6;
+      ly = (ay + by) / 2;
+    } else {
+      // Between bands: from the foot of one into the head of the next (or
+      // the reverse, for a band above).
+      const down = b.col > a.col;
+      const sy = down ? a.y + a.h : a.y;
+      const ey = down ? b.y : b.y + b.h;
+      const dy = (ey - sy) * 0.5;
+      d = `M ${a.x} ${sy} C ${a.x} ${sy + dy}, ${b.x} ${ey - dy}, ${b.x} ${ey}`;
+      ly = (sy + ey) / 2 + 4;
+    }
 
-  const edges: PlacedEdge[] = arcs.map(({ edge, ya, yb, side, level, offA, offB }) => {
-    const feedback = side === 'right';
-    const reach = ARC_BASE + (level - 1) * ARC_STEP;
-    // A cubic with both handles out at c reaches 0.75c: aim the handles past the reach.
-    const c = reach / 0.75;
-    const x0 = feedback ? DOWN_W - GUTTER_R : GUTTER_L;
-    const xc = feedback ? x0 + c : x0 - c;
-    const y0 = ya + offA;
-    const y1 = yb + offB;
-
-    return {
+    edges.push({
       key: `${edge.from}-${edge.to}`,
       from: edge.from,
       to: edge.to,
-      d: `M ${x0} ${y0} C ${xc} ${y0}, ${xc} ${y1}, ${x0} ${y1}`,
+      d,
       feedback,
-      // No room for labels in a gutter; the walkthrough and inspector carry them.
-      label: undefined,
-      lx: 0,
-      ly: 0,
-    };
+      // A label on a margin rail or a bracket has no room; the inspector
+      // and the walkthrough carry it.
+      label: feedback || blocked ? undefined : edge.label,
+      lx,
+      ly,
+    });
   });
 
-  return { vertical: true, width: DOWN_W, height, nodes, lanes, edges, text: spec.text };
+  return { vertical: true, width, height, nodes, lanes, edges, text: spec.text };
 }

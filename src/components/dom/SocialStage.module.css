@@ -145,25 +145,10 @@ span.handle {
   max-width: var(--max-w);
   margin-inline: auto;
   padding-inline: var(--gutter);
-  /* No rule here: a full-width hairline right where the stage hands over
-     read as a hard cut. The footer's single rule is the one above the
-     signature line below. */
-  padding-top: var(--s-8);
-}
-
-.colophonItem {
-  font-size: var(--t-sm);
-  line-height: var(--lh-body);
-  color: var(--c-text-dim);
-  max-width: 40ch;
-  text-wrap: pretty;
-  will-change: transform, opacity;
-}
-
-/* Run-in leads instead of labels above: the sentence names its own topic. */
-.colophonItem strong {
-  font-weight: 600;
-  color: var(--c-ink);
+  /* No rule anywhere in the footer now: with the colophon gone the
+     signature sits right after the stage hand-off, and a full-width
+     hairline there read as a hard cut. */
+  padding-top: var(--s-4);
 }
 
 .colophonLine {
@@ -171,8 +156,7 @@ span.handle {
   display: flex;
   justify-content: space-between;
   gap: var(--s-3);
-  padding-top: var(--s-4);
-  border-top: 1px solid var(--c-line);
+  will-change: transform, opacity;
 }
 
 @media (max-width: 720px) {

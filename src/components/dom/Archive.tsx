@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState, useEffect } from 'react';
+import { useRef } from 'react';
 import { gsap, useGSAP, ScrollTrigger } from '@/lib/gsap';
 import { Chapter } from './Chapter';
 import { projects, chapters } from '@/config/content';
@@ -15,8 +15,9 @@ import styles from './Archive.module.css';
    The DOM half of the crystal gallery. On desktop every project is a
    full-height stage: the crystal rises into the middle of the screen as you
    scroll, rolls past and the next comes up behind it, with its survey
-   labels placed around it (after igloo.inc's portfolio). Below 900px the
-   same buttons are cards.
+   labels placed around it (after igloo.inc's portfolio). Phones get the same
+   stages (owner's call: the crystals, not cards), with the labels moved
+   above and below the crystal instead of beside it.
 
    The slot — not the canvas — owns the interaction. That is deliberate: the
    crystal is decoration that responds, while the hit target, the focus ring,
@@ -26,10 +27,6 @@ import styles from './Archive.module.css';
    CrystalGallery measures each slot every frame and puts its crystal behind
    it, so the crystals scroll with their stages without any layout maths.
    ========================================================================= */
-
-/** Below this width the 3D gallery is replaced by cards — three shards on a
-    phone would each be the size of a thumbnail and read as noise. */
-const GALLERY_MIN_WIDTH = 900;
 
 /** How far the legibility scrim thins while the gallery is up. The crystals
     are finished renders; the scrim's haze over the left column washed the
@@ -43,27 +40,12 @@ function setScrim(presence: number) {
 export function Archive() {
   const ref = useRef<HTMLDivElement>(null);
   const chapter = chapters[2];
-  const [compact, setCompact] = useState(false);
-
-  useEffect(() => {
-    const mq = window.matchMedia(`(max-width: ${GALLERY_MIN_WIDTH - 1}px)`);
-    const sync = () => {
-      setCompact(mq.matches);
-      archiveState.compact = mq.matches;
-      if (mq.matches) archiveState.presence = 0;
-    };
-    sync();
-    mq.addEventListener('change', sync);
-    return () => mq.removeEventListener('change', sync);
-  }, []);
 
   /* Presence: a trapezoid over the section's own progress. It ramps in,
      holds flat while the sticky row is centred, then ramps out. The shards
      read this every frame; React never sees it change. */
   useGSAP(
     () => {
-      if (compact) return;
-
       const section = document.getElementById(chapter.id);
       if (!section) return;
 
@@ -98,7 +80,7 @@ export function Archive() {
         setScrim(0);
       };
     },
-    { dependencies: [compact, chapter.id] },
+    { dependencies: [chapter.id] },
   );
 
   /* Each stage's labels arrive as its crystal rises into view and leave
@@ -106,7 +88,6 @@ export function Archive() {
      crystal while it is in front of you, never before. */
   useGSAP(
     () => {
-      if (compact) return;
       const mm = gsap.matchMedia();
       mm.add('(prefers-reduced-motion: no-preference)', () => {
         gsap.utils.toArray<HTMLElement>(`.${styles.slot}`).forEach((slot) => {
@@ -124,7 +105,7 @@ export function Archive() {
       });
       return () => mm.revert();
     },
-    { scope: ref, dependencies: [compact] },
+    { scope: ref },
   );
 
   return (
@@ -133,7 +114,7 @@ export function Archive() {
       title={chapter.title}
       caption={chapter.caption}
     >
-      <div ref={ref} className={compact ? styles.cards : styles.slots}>
+      <div ref={ref} className={styles.slots}>
         {projects.map((project, i) => (
           <button
             key={project.id}
@@ -141,7 +122,7 @@ export function Archive() {
               archiveState.slots[i] = el;
             }}
             type="button"
-            className={compact ? styles.card : styles.slot}
+            className={styles.slot}
             onPointerEnter={(e) => {
               preloadDossier();
               archiveState.hovered = i;
@@ -189,20 +170,6 @@ export function Archive() {
                   <span className={styles.exploreRule} aria-hidden="true" />
                 </span>
               </span>
-
-              {/* Compact mode needs the prose the shard would otherwise carry. */}
-              {compact && (
-                <span className={styles.cardBody}>
-                  <span className={styles.cardBlurb}>{project.blurb}</span>
-                  <span className={styles.stack}>
-                    {project.stack.map((tech) => (
-                      <span key={tech} className={styles.chip}>
-                        {tech}
-                      </span>
-                    ))}
-                  </span>
-                </span>
-              )}
             </span>
           </button>
         ))}

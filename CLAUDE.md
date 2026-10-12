@@ -2,10 +2,13 @@
 
 Immersive software-engineer portfolio in the Igloo.inc / Hatom.com vein. Next.js 15
 (App Router), React 19.2, React Three Fiber 9, GSAP 3 + ScrollTrigger + SplitText,
-Lenis. One persistent WebGL canvas with four DOM chapters scrolling over it:
-intro → experience → projects → stack (components keep their old world names:
-Hero, Thaw, Archive, Strata), then the socials stage, which carries the email
-too. The Contact chapter (Surface) was removed at the owner's call (Oct 2026).
+Lenis. One persistent WebGL canvas with three DOM chapters scrolling over it:
+intro → experience → projects (components keep their old world names: Hero,
+Thaw, Archive), then the socials stage, which carries the email too. The
+Contact chapter (Surface) and the Stack chapter (Strata) were removed at the
+owner's call (Oct 2026). Chapter space is driven by `chapters` in content.ts,
+and the field's targets, its ART table and the camera's DOLLY each carry one
+entry per chapter: keep them in step when adding or removing one.
 
 All copy, projects, architecture graphs and links live in `src/config/content.ts`.
 No component hardcodes content.
@@ -137,6 +140,37 @@ halo, aura, trail) rides the same scrubbed tween; Thaw's `place()` reads
 those fromTos: under reduced motion the setup runs twice and the second
 read the first's transform back in as a stray px offset.
 
+**The hero's "these days": the sphere becomes each thing in turn** (owner's
+calls, Oct 2026: the hero was "too minimalist"; SVG line figures were off-theme;
+small glass shards orbiting the sphere "don't look clean", and a list of
+every item was "not a pleasing design": one item at a time, glyph to glyph).
+After the preloader (`heroState.intro`) the field's chapter-0 slot leaves the
+sphere for six bead sculptures (`gpgpu/heroGlyphs.ts`: open book on a
+reading stand, agent graph, load balancer over a sharded cluster, three AWS
+zones replicating, latency histogram whose tail is cut, footprint candle;
+the lines were chosen for what an engineering hiring manager looks for,
+owner's call; each must stay true of the owner's current work),
+slot kinds 6..11, posed by `uHeroPose[6]`. The simulation springs beads to
+the STILL sculpture; every moving part (pages, gears, bars, the fan, packets)
+is applied at draw time in POINTS_VERTEX (`heroPos`/`heroMove`, an integrated
+`uHeroClock`), like the vault wheel. Several paths in one glyph pack into one
+param ((i + along) / n, `heroPath`). A change of item waits for the morph
+under way to land (`HERO_MORPH`), so at most two hero glyphs are in play, and
+leaving the hero the third slot is the Experience chain's first glyph.
+Glyph to glyph converts directly (owner's call: each change "magnified and
+bounced back"): every hero cloud is stored in Hilbert order over the picture
+plane, so bead i sits in the same region of every glyph and only moves to
+the matching part of the next (random order dissolved into a cloud between
+the two), and while a change runs `hero.calm` damps the springs past
+critical (stiffer too, scaled by dt) and turns off the speed swell/frost
+(`uSwell`): loose springs overshot and sprang back, and fast beads swelled.
+`NowLine` (DOM) is one line under "These days", words leaving through the
+top of a mask as the next rise, plus six hairline ticks (real buttons) that
+fill as each turn runs; it owns the timer and writes `heroState.active`.
+Hovering the line, a tick or the sculpture (`heroState.glyphHover`, from the
+field's cursor test) holds it. The motto sits apart, bottom right on the
+floor under the sculpture (owner's call).
+
 **The canvas never unmounts** and has `pointer-events: none`. Interaction belongs to
 DOM elements: the archive shards are driven by real `<button>` slots, not raycasting.
 
@@ -223,9 +257,15 @@ header, diagram and reading band standing in the fog; no panel. It is
 lazy-loaded (`DossierHost`; Archive's slots start the import on hover or
 focus) and stays mounted once opened so it can play its own exit. It locks
 Lenis (`setScrollLocked`), not just `overflow`. `layout.ts` turns the
-lane/row grid into geometry two ways: across (desktop, scaled to fit) and
-down (phones: one column, edges as nested arcs in the gutters with spread
-ports). Hover (pointer or keyboard focus) traces a node's chain
+lane/row grid into geometry two ways, both drawn whole and scaled to fit:
+across (desktop) and bands (phones: the diagram on its side, lanes as bands
+down the screen, so it fits one portrait screen; owner's call, "visible in
+a single view"). Phones pinch-zoom it (usePinchZoom: two fingers zoom and
+pan, one pans once zoomed, double tap zooms, "Fit" resets; touch-action is
+pan-y at rest so a swipe still scrolls to the band, none when zoomed; a
+drag never counts as a tap) and have NO walkthrough. The phone cell gets an
+explicit height from the diagram's ratio: with aspect-ratio the room's grid
+sized the row first and the zoom bar landed on the diagram. Hover (pointer or keyboard focus) traces a node's chain
 (graph.ts: forward edges only, two tiers; walking through a feedback edge
 lit the whole loop) and fogs the rest; tracing dims an INNER group, because
 GSAP leaves inline opacity on the animated one. Click, tap or Enter pins;
@@ -249,7 +289,7 @@ spec); the band says the readouts are simulated. Node flashes on arrival
 are faint and short (arrivals are frequent; a long flash outlined every
 box). The walkthrough (walkthrough.ts, `walkthrough` in content.ts) is one
 GSAP timeline: camera = a transform on the diagram's `[data-camera]` group
-(phones scroll the room instead; reduced motion cuts through a fade),
+(desktop only; reduced motion cuts through a fade),
 tagged beads tween along each flow edge, and the step index is DERIVED from
 the playhead so scrubbing back lands on the right caption. It autoplays on
 the first open of each project per visit (owner's call) and hands over to
@@ -323,10 +363,15 @@ on its own): it arms once the ice's top edge is over the bottom of the screen
 only once the crystal has sunk well below that point (`POUR_DISARM`), so it
 never flickers at the line. The field stays where the stream stood and only its sway stops (the
 sink is computed in the field's own space; a turning field swung it off the
-engine). Leaving Projects the sink is let go bead by bead (`uTake`), nearest
-the engine first: a part-way blend there held every bead halfway, in one lump. Where the
-crystal is not drawn (cards on phones, a failed render) the old lattice and the
-×0.1 step-back stand. `Chapter hold` is no longer used here.
+engine). Projects is now the last chapter, so the field stays poured into
+the engine to the end of the page (the beads stay absorbed; the socials stage
+and footer show no field). If a chapter is ever added after it again, the
+sink is let go bead by bead (`uTake`, index >= 2), nearest the engine
+first: a part-way blend there held every bead halfway, in one lump. Phones get the
+crystals too (owner's call, the cards are gone): the stage keeps its height,
+the plate is held to the slot's width as well (renders are 0.8 wide), and the
+labels move above and below the crystal. Where the crystal is not drawn (a
+failed render) the old lattice and the ×0.1 step-back stand. `Chapter hold` is no longer used here.
 
 **The hover mesh is a ship's wake.** Owner's calls, in order: no glow at
 rest, no disc "punched" along the path, no stacked radiating rings, small
@@ -349,7 +394,10 @@ panned), silent unless Sound is on.
 **Text on the left, the bead field on the right.** Chapter headings are real h2s
 with the caption beneath them (no numbered eyebrow labels, no numbers in nav or
 rail — owner's call); every `ART` formation sits right of the reading column.
-A right-aligned caption or a centred formation lands text on beads.
+A right-aligned caption or a centred formation lands text on beads. Phones are
+the exception (owner's call): on a portrait screen the field stands in the
+middle (`artOffsetX` 0), pushed back into the fog and thinned, since text
+spans the full width there anyway.
 
 **HUD lives in the gutters.** Progress rail right, Sound/Motion icon buttons left
 (top bar on phones). Anything fixed over the content column covers text in every

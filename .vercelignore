@@ -1,0 +1,16 @@
+# Upload only what the build needs: src, public and the configs.
+# art/ holds 1.6 GB of Blender sources and renders; the site ships its
+# renders from public/.
+art/
+.agents/
+.impeccable/
+.claude/
+docs/
+.next/
+node_modules/
+out/
+*.tsbuildinfo
+*.blend
+*.blend1
+.DS_Store
+.env*.local

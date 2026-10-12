@@ -13,6 +13,7 @@ import { usePackets, type PacketTrace } from './usePackets';
 import { useLive } from './live/useLive';
 import { applyCamera, buildWalk, IDENTITY, stepTrace, type Camera } from './walkthrough';
 import { Transport } from './Transport';
+import { usePinchZoom } from './usePinchZoom';
 import styles from './Dossier.module.css';
 
 /* ============================================================================
@@ -31,7 +32,9 @@ import styles from './Dossier.module.css';
    crystal glides home during the exit.
 
    Desktop lays the diagram across the room, scaled to fit between header and
-   reading band. Phones lay it down the page (layout.ts) and the room scrolls.
+   reading band. Phones turn it on its side into bands (layout.ts) so the
+   whole system fits one screen, pinch to zoom (usePinchZoom), and have no
+   walkthrough (owner's call); the reading band scrolls up beneath.
    ========================================================================= */
 
 const PHONE = '(max-width: 899px)';
@@ -96,7 +99,9 @@ export function Dossier() {
     setHover(null);
     setPinned(null);
     const script = projects.find((p) => p.id === openId)?.architecture.walkthrough;
-    const autoplay = !!openId && !!script?.length && !PLAYED.has(openId);
+    // The walkthrough is a desktop thing: phones open straight into the diagram.
+    const autoplay =
+      !!openId && !!script?.length && !PLAYED.has(openId) && !window.matchMedia(PHONE).matches;
     setWalking(autoplay);
     setDelayed(autoplay);
     setStep(0);
@@ -110,17 +115,20 @@ export function Dossier() {
   const shownId = openId ?? lingering;
   const project = useMemo(() => projects.find((p) => p.id === shownId) ?? null, [shownId]);
 
-  const [vertical, setVertical] = useState(() => window.matchMedia(PHONE).matches);
+  const [phone, setPhone] = useState(() => window.matchMedia(PHONE).matches);
   useEffect(() => {
     const mq = window.matchMedia(PHONE);
-    const onChange = () => setVertical(mq.matches);
+    const onChange = () => {
+      setPhone(mq.matches);
+      if (mq.matches) setWalking(false);
+    };
     mq.addEventListener('change', onChange);
     return () => mq.removeEventListener('change', onChange);
   }, []);
 
   const geometry = useMemo(
-    () => (project ? layout(project.architecture, vertical) : null),
-    [project, vertical],
+    () => (project ? layout(project.architecture, phone) : null),
+    [project, phone],
   );
 
   const steps = project?.architecture.walkthrough ?? null;
@@ -150,6 +158,7 @@ export function Dossier() {
   const arriveRef = useRef<((key: string) => void) | null>(null);
   usePackets(svgRef, packetTrace, arriveRef, geometry);
   useLive(svgRef, project?.architecture ?? null, arriveRef, geometry);
+  const { zoomed, reset: resetZoom } = usePinchZoom(cellRef, svgRef, camRef, geometry, phone && !!project);
 
   const pinnedRef = useRef(pinned);
   pinnedRef.current = pinned;
@@ -162,7 +171,7 @@ export function Dossier() {
     const card = cardRef.current;
     const cell = cellRef.current;
     const svg = svgRef.current;
-    if (!card || !cell || !svg || vertical || !shown) return;
+    if (!card || !cell || !svg || phone || !shown) return;
 
     const c = cell.getBoundingClientRect();
     const cw = card.offsetWidth;
@@ -220,7 +229,7 @@ export function Dossier() {
     card.style.setProperty('--y', `${Math.round(y)}px`);
     card.style.setProperty('--leader-y', `${Math.round(leader)}px`);
     card.dataset.side = side;
-  }, [shown, vertical]);
+  }, [shown, phone]);
 
   useLayoutEffect(() => {
     placeCard();
@@ -290,8 +299,7 @@ export function Dossier() {
      step) eases the camera back out to the whole system. */
   useEffect(() => {
     const svg = svgRef.current;
-    const room = frameRef.current;
-    if (!walking || !svg || !room || !steps?.length || !geometry || !project) return;
+    if (!walking || !svg || !steps?.length || !geometry || !project) return;
     const camera = svg.querySelector<SVGGElement>('[data-camera]');
     const label = svg.querySelector<SVGTextElement>('[data-tag-label]');
     const tags = Array.from(svg.querySelectorAll<SVGGElement>('[data-tag]'));
@@ -305,7 +313,6 @@ export function Dossier() {
       cam: camRef.current,
       tags,
       label,
-      room,
       geometry,
       reduced,
       onStep: setStep,
@@ -336,7 +343,7 @@ export function Dossier() {
       gsap.to(camera, { opacity: 1, duration: 0.2, overwrite: true });
       gsap.to(camRef.current, {
         ...IDENTITY,
-        duration: geometry.vertical ? 0.01 : 0.9,
+        duration: 0.9,
         ease: 'power3.inOut',
         onUpdate: () => applyCamera(camera, camRef.current),
       });
@@ -552,7 +559,7 @@ export function Dossier() {
      the screen, since the room scrolls to each step. */
   const walkPanel =
     walking && steps?.[step] ? (
-      <div className={styles.walk} data-band={vertical ? undefined : ''}>
+      <div className={styles.walk} data-band>
         <p className={`u-mono ${styles.stepNo}`}>
           Step {pad(step + 1)} / {pad(steps.length)}
         </p>
@@ -570,7 +577,7 @@ export function Dossier() {
       arch={arch}
       focus={shown}
       open={!!focus}
-      sheet={vertical}
+      sheet={phone}
       onDismiss={() => {
         setPinned(null);
         setHover(null);
@@ -619,7 +626,21 @@ export function Dossier() {
           </button>
         </header>
 
-        <div ref={cellRef} className={vertical ? styles.diagramDown : styles.diagramAcross} data-fog>
+        <div
+          ref={cellRef}
+          className={phone ? styles.diagramPhone : styles.diagramAcross}
+          /* Phones: the box takes the diagram's own shape, so it fills the
+             width. An explicit height, not aspect-ratio: the room's grid
+             sized the row before the ratio resolved and the zoom bar landed
+             on the diagram. The width is the room's: the screen less its
+             two side paddings. */
+          style={
+            phone
+              ? { height: `calc((100vw - 2 * var(--s-2)) * ${(geometry.height / geometry.width).toFixed(4)})` }
+              : undefined
+          }
+          data-fog
+        >
           <Diagram
             ref={svgRef}
             geometry={geometry}
@@ -632,16 +653,27 @@ export function Dossier() {
             onBackground={onBackground}
             walking={walking}
           />
-          {!vertical && inspector}
+          {!phone && inspector}
         </div>
 
+        {phone && (
+          <div className={styles.zoomBar}>
+            <span className={`u-mono ${styles.zoomHint}`}>Pinch to zoom · tap a box</span>
+            {zoomed && (
+              <button type="button" className={styles.zoomReset} onClick={resetZoom}>
+                Fit
+              </button>
+            )}
+          </div>
+        )}
+
         <footer className={styles.band} data-fog>
-          {walkPanel && !vertical ? (
+          {walkPanel ? (
             walkPanel
           ) : (
             <div className={styles.intro} data-band>
               <p className={styles.blurb}>{project.blurb}</p>
-              {!walking && transport}
+              {!walking && !phone && transport}
             </div>
           )}
 
@@ -676,8 +708,7 @@ export function Dossier() {
         </footer>
       </div>
 
-      {vertical && inspector}
-      {vertical && walkPanel}
+      {phone && inspector}
     </div>
   );
 }

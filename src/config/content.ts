@@ -120,12 +120,6 @@ export type Project = {
   repo?: string;
 };
 
-export type Stratum = {
-  depth: string;
-  label: string;
-  items: string[];
-};
-
 export const identity = {
   name: 'SNEHIL S KUMAR',
   role: 'Software Engineer',
@@ -150,7 +144,20 @@ export const identity = {
     from: 'Jack of all trades, master of none.',
     to: 'Master of all trades, grandmaster at some, enlightened at one.',
   },
-  location: 'Remote · IST (UTC+5:30)',
+  /* What the owner works on these days, worded for engineering hiring
+     managers. The hero sphere becomes each one's bead sculpture in turn
+     (gpgpu/heroGlyphs.ts); `glyph` picks which. Keep every line true. */
+  now: {
+    heading: 'Since 2021',
+    items: [
+      { label: 'Reading quant research papers', glyph: 'papers' },
+      { label: 'Building AI agent workflows', glyph: 'workflows' },
+      { label: 'Designing distributed systems at scale', glyph: 'distributed' },
+      { label: 'Architecting event-driven systems on AWS', glyph: 'aws' },
+      { label: 'Cutting latency on hot paths', glyph: 'latency' },
+      { label: 'Building low-latency trading systems', glyph: 'orderflow' },
+    ],
+  },
   email: 'snehilms@gmail.com',
 } as const;
 
@@ -171,11 +178,6 @@ export const chapters = [
     id: 'projects',
     title: 'Projects',
     caption: 'Three systems, end to end. Open one for its architecture.',
-  },
-  {
-    id: 'stack',
-    title: 'Stack',
-    caption: 'The tools I reach for, from the interface down to the platform.',
   },
 ] as const;
 
@@ -208,7 +210,9 @@ export type ExperienceStation = {
   /** The bead formation this station gathers into. */
   glyph: ExperienceGlyph;
   /** The headline figure, counted up as the station arrives. */
-  metric: { prefix: string; value: number; suffix: string; label: string };
+  /** A number counts up with the scroll; a word (no prefix or suffix) is
+      shown as it is, for a station whose result is not a figure. */
+  metric: { prefix: string; value: number | string; suffix: string; label: string };
   facts: { text: string; from?: string }[];
   /** Small labels pinned to the formation, so it reads without a legend.
       `anchor` names a point the formation defines (gpgpu/careerGlyphs.ts). */
@@ -282,10 +286,10 @@ export const experience: ExperienceStation[] = [
     companies: [{ name: 'Scrypt', role: 'Fullstack Engineer', period: 'Aug 2026 – present' }],
     glyph: 'vault',
     metric: {
-      prefix: '−',
-      value: 20,
-      suffix: '%',
-      label: 'Payout errors, after automating rebate and commission payouts',
+      prefix: '',
+      value: 'Optimised',
+      suffix: '',
+      label: 'Rebate and commission payouts, analysed and automated end to end',
     },
     facts: [
       { text: 'An enterprise platform for decentralised asset management, owned from ambiguous brief to production' },
@@ -606,29 +610,6 @@ export const projects: Project[] = [
     },
     href: '#',
     repo: '#',
-  },
-];
-
-export const strata: Stratum[] = [
-  {
-    depth: '0—40m',
-    label: 'Surface / Interface',
-    items: ['TypeScript', 'React', 'Next.js', 'GSAP', 'Three.js / R3F', 'GLSL', 'HTML / CSS'],
-  },
-  {
-    depth: '40—120m',
-    label: 'Transit / Services',
-    items: ['Node.js', 'Express', 'WebSockets', 'REST', 'LangChain', 'Streamlit'],
-  },
-  {
-    depth: '120—300m',
-    label: 'Core / Systems',
-    items: ['Rust', 'C', 'C++', 'Java', 'Python', 'Concurrency', 'Lock-free structures'],
-  },
-  {
-    depth: '300m+',
-    label: 'Bedrock / Platform',
-    items: ['SQL', 'Jenkins', 'CI/CD', 'Simulation clusters', 'Profiling', 'Observability'],
   },
 ];
 

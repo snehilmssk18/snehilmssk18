@@ -1,0 +1,85 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--s-2);
+}
+
+.heading {
+  font-size: var(--t-sm);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  color: var(--c-text-faint);
+  will-change: transform, opacity;
+}
+
+/* The line: both slots in one cell, each word in its own mask, so the
+   outgoing words leave through the top and the next rise from below
+   without anything reflowing. */
+.line {
+  display: grid;
+  font-size: var(--t-lead);
+  font-weight: 500;
+  line-height: var(--lh-snug);
+  letter-spacing: var(--ls-snug);
+  color: var(--c-ink);
+  overflow: hidden;
+  /* Room for descenders inside the mask. */
+  padding-block: var(--s-opt);
+  will-change: transform, opacity;
+}
+
+.slot {
+  grid-area: 1 / 1;
+  display: flex;
+  flex-wrap: wrap;
+  will-change: opacity;
+}
+
+.word {
+  display: inline-block;
+  will-change: transform, opacity;
+}
+
+/* One short hairline per item: the dim strand, filled on the one on show
+   as its turn runs (scaleX, from the ticker). Real buttons, with a hit
+   area taller than the line they draw. */
+.ticks {
+  display: flex;
+  gap: var(--s-1);
+  will-change: transform, opacity;
+}
+
+.tick {
+  display: block;
+  padding-block: var(--s-2);
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+
+.tick:focus-visible {
+  outline: 1px solid var(--c-accent);
+  outline-offset: var(--s-opt);
+  border-radius: var(--r-sm);
+}
+
+.track {
+  position: relative;
+  display: block;
+  width: var(--s-4);
+  height: 1px;
+  background: var(--c-line-strong);
+  overflow: hidden;
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  background: var(--c-accent);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+}
+
+.tick[data-on='true'] .track { background: var(--c-text-ghost); }
