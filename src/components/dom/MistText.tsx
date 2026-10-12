@@ -20,11 +20,20 @@ import styles from './MistText.module.css';
 
 const HOLD = 2.6; // seconds a line stays fully resolved
 const STAGGER = 0.028;
+/* The outgoing line clears almost as one, before the incoming condenses:
+   both staggered left to right, the head of the new line arrived beside
+   the still-crisp tail of the old one and read as a garbled role ("AI
+   Developer"). */
+const OUT_STAGGER = 0.008;
+const IN_AT = 0.42;
 
 type Props = {
   items: readonly string[];
-  /** Seconds after mount before the first change. */
-  delay: number;
+  /** Seconds after mount before the first change (self-timed). */
+  delay?: number;
+  /** Change when this counter changes instead of on a timer, so the line
+      moves in step with something else (the hero's "These days" line). */
+  follow?: () => number;
   className?: string;
 };
 
@@ -39,7 +48,7 @@ function fill(slot: HTMLElement, text: string) {
   );
 }
 
-export function MistText({ items, delay, className }: Props) {
+export function MistText({ items, delay = 0, follow, className }: Props) {
   const root = useRef<HTMLSpanElement>(null);
 
   useGSAP(
@@ -76,6 +85,10 @@ export function MistText({ items, delay, className }: Props) {
               },
             });
 
+            // Start states set up front: a staggered fromTo in a timeline only
+            // renders its first element's start immediately.
+            gsap.set(into, motion ? { opacity: 0, yPercent: 45, filter: 'blur(10px)' } : { opacity: 0 });
+
             if (!motion) {
               current
                 .to(out, { opacity: 0, duration: 0.3, ease: 'power1.out' })
@@ -88,8 +101,8 @@ export function MistText({ items, delay, className }: Props) {
                 opacity: 0,
                 yPercent: -40,
                 filter: 'blur(8px)',
-                duration: 0.55,
-                stagger: STAGGER,
+                duration: 0.42,
+                stagger: OUT_STAGGER,
                 ease: 'power2.in',
               })
               .fromTo(
@@ -103,17 +116,31 @@ export function MistText({ items, delay, className }: Props) {
                   stagger: STAGGER,
                   ease: 'expo.out',
                 },
-                0.32,
+                IN_AT,
               );
           };
 
-          const loop = () => {
-            change();
-            call = gsap.delayedCall(HOLD + 1, loop);
-          };
-          call = gsap.delayedCall(delay, loop);
+          let watch: (() => void) | undefined;
+          if (follow) {
+            let seen = follow();
+            watch = () => {
+              const now = follow();
+              if (now === seen) return;
+              seen = now;
+              current?.progress(1);
+              change();
+            };
+            gsap.ticker.add(watch);
+          } else {
+            const loop = () => {
+              change();
+              call = gsap.delayedCall(HOLD + 1, loop);
+            };
+            call = gsap.delayedCall(delay, loop);
+          }
 
           return () => {
+            if (watch) gsap.ticker.remove(watch);
             call?.kill();
             current?.kill();
           };

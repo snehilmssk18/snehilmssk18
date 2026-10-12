@@ -25,8 +25,6 @@ import styles from './Hero.module.css';
 const INTRO_START = 2.35;
 /* The motto holds its first line long enough to be read, then corrupts. */
 const MOTTO_TURN = INTRO_START + 3.2;
-/* First change of the roles line, once the name has landed. */
-const ROLES_START = INTRO_START + 2.4;
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -132,7 +130,8 @@ export function Hero() {
           </h1>
 
           <p className={styles.roles}>
-            <MistText items={identity.roles} delay={ROLES_START} />
+            {/* In step with the "These days" line: both change together. */}
+            <MistText items={identity.roles} follow={() => heroState.active} />
           </p>
         </div>
 
