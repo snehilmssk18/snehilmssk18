@@ -150,8 +150,8 @@ export const identity = {
   now: {
     heading: 'Since 2021',
     items: [
-      { label: 'Reading quant research papers', glyph: 'papers' },
-      { label: 'Building AI agent workflows', glyph: 'workflows' },
+      { label: 'Reading quant papers', glyph: 'papers' },
+      { label: 'Building agentic workflows', glyph: 'workflows' },
       { label: 'Designing distributed systems at scale', glyph: 'distributed' },
       { label: 'Architecting event-driven systems on AWS', glyph: 'aws' },
       { label: 'Cutting latency on hot paths', glyph: 'latency' },
