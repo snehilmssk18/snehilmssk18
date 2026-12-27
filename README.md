@@ -11,6 +11,8 @@ My portfolio is an immersive WebGL site, and this repository is its source.
 - **Scrypt**, Fullstack Engineer (Aug 2026 – present): an enterprise platform for decentralised asset management.
 - **Flint Labs**, Fullstack Developer (Jan 2024 – Jul 2026): helped scale an on-chain perpetuals exchange to $25B+ in cumulative volume and 300K+ traders.
 - **Yield3**, Software Developer (Jun 2023 – Jan 2024): streaming ETL, and LLM inference on Kubernetes.
+- **Propellyr Chaintech**, Software Development Intern (Jul – Sep 2022): event-driven ingestion of millions of daily on-chain and off-chain events.
+- **KPIT Technologies**, Full-stack Software Development Intern (Apr – Sep 2021): cloud-based vehicle testing simulation, and CI/CD automation that cut regression testing to hours.
 
 ## Projects
 
