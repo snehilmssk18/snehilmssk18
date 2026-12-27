@@ -1,3 +1,5 @@
+<a href="https://snehilkumar.vercel.app"><img src="docs/profile-banner.webp" width="100%" alt="A figure built from beads, seen from behind with arms raised, conducting five screens of ice: trader, coder, orchestrator, forward deployed and product engineer."></a>
+
 # Snehil S Kumar
 
 Software engineer working across low-latency systems, real-time data, and the interfaces on top.

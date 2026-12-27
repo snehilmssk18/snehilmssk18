@@ -741,4 +741,5 @@ def main():
     print('WROTE', OUT)
 
 
-main()
+if __name__ == '__main__':  # profile_banner.py borrows the chamber
+    main()
