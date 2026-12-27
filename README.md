@@ -25,12 +25,3 @@ The [portfolio](https://snehilkumar.vercel.app) walks through the architecture o
 ## Contact
 
 [Portfolio](https://snehilkumar.vercel.app) · [LinkedIn](https://www.linkedin.com/in/snehil-s-kumar) · [Email](mailto:snehilms@gmail.com)
-
-## Running the site
-
-Built with Next.js 15, React Three Fiber and GSAP.
-
-```bash
-npm install
-npm run dev
-```
