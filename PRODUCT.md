@@ -74,7 +74,7 @@ igloo.inc.
 - Credentials: BITS Pilani B.E. Electrical & Electronics (2019–24); AWS
   Developer Associate; CodeChef 1825 (4★); IMO (SOF) institute-level golds
   2014–16.
-- GitHub: github.com/snehilms — confirmed by the owner (Oct 2026 socials round).
+- GitHub: github.com/snehilmssk18 (the old snehilms account is gone, Dec 2026).
 - Still missing, must not be invented: X handle (X ships as a mark with no
   link until one exists), live demo or repo links.
 

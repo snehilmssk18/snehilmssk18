@@ -626,7 +626,7 @@ export type Social = {
 };
 
 export const socials: readonly Social[] = [
-  { label: 'GitHub', href: 'https://github.com/snehilms', handle: 'snehilms', glyph: 'github' },
+  { label: 'GitHub', href: 'https://github.com/snehilmssk18', handle: 'snehilmssk18', glyph: 'github' },
   {
     label: 'LinkedIn',
     href: 'https://www.linkedin.com/in/snehil-s-kumar',
